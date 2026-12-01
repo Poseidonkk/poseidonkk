@@ -68,10 +68,10 @@ export function heroSrc(game) {
 
 // Cria <img> que se remove sozinha se falhar, deixando a capa gerada aparecer por baixo.
 // "fallbacks" são tentados em ordem antes de desistir.
-export function img(src, { cls = '', fallbacks = [] } = {}) {
+export function img(src, { cls = '', fallbacks = [], eager = false } = {}) {
   if (!src) return null;
   const queue = fallbacks.filter(Boolean);
-  const el = h('img', { class: cls, src, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+  const el = h('img', { class: cls, src, alt: '', loading: eager ? 'eager' : 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
   el.addEventListener('error', () => {
     const next = queue.shift();
     if (next) el.src = next;

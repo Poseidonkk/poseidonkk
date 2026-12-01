@@ -15,7 +15,7 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "poseidonkk"
-database_id = "COLE-AQUI-O-ID-DO-BANCO"          # <<< EDITAR
+database_id = "c1d43c17-090d-4011-86ca-519ec33f7a7e"          # <<< EDITAR
 
 # Sincroniza as horas jogadas com a Steam todo dia às 06:00 UTC (03:00 em Brasília).
 # Só faz algo se STEAM_API_KEY e STEAM_ID estiverem configurados.
@@ -24,11 +24,11 @@ crons = ["0 6 * * *"]
 
 [vars]
 # Seu usuário do GitHub (apenas ele consegue entrar no painel).
-ADMIN_GITHUB_LOGIN = "seu-usuario-github"          # <<< EDITAR
+ADMIN_GITHUB_LOGIN = "Poseidonkk"          # <<< EDITAR
 # Endereço do site público, sem barra no final. Mais de um? Separe por vírgula.
-ALLOWED_ORIGINS = "https://seu-usuario.github.io"  # <<< EDITAR
+ALLOWED_ORIGINS = "https://poseidonkk.github.io"  # <<< EDITAR
 # Client ID do OAuth App criado no GitHub (não é segredo).
-GITHUB_CLIENT_ID = ""                              # <<< EDITAR
+GITHUB_CLIENT_ID = "Ov23litjAUvcIMj4B3QC"                              # <<< EDITAR
 # Seu SteamID de 64 bits (17 dígitos), opcional: usado para buscar horas jogadas.
 STEAM_ID = ""
 

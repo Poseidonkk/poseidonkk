@@ -24,7 +24,7 @@ export function pickSlides(games) {
 
 function buildSlide({ game: g, featured, rank }, i, total) {
   const src = heroSrc(g);
-  const picture = img(src, { fallbacks: [g.header_image, g.cover_image].filter((u) => u && u !== src) });
+  const picture = img(src, { eager: true, fallbacks: [g.header_image, g.cover_image].filter((u) => u && u !== src) });
 
   return h(
     'article',
