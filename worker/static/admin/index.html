@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#070B14">
+  <title>Admin · Poseidonkk</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="admin.css">
+  <script type="module" src="admin.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top__in">
+      <div class="top__brand">
+        <img src="logo.png" alt="" height="40">
+        <b>Poseidonkk</b>
+        <span class="tag">Admin</span>
+      </div>
+      <div class="top__user" id="user" hidden>
+        <span id="who"></span>
+        <button type="button" class="btn btn--quiet" id="logout">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app" class="app"><p class="loading">Carregando…</p></main>
+
+  <dialog id="confirm" class="confirm" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Excluir jogo?</h2>
+    <p id="confirmText"></p>
+    <div class="confirm__actions">
+      <button type="button" class="btn btn--quiet" id="confirmNo">Cancelar</button>
+      <button type="button" class="btn btn--danger" id="confirmYes">Excluir</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

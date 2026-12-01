@@ -1,0 +1,110 @@
+// Poseidonkk API — Cloudflare Worker.
+// Rotas públicas: leitura da biblioteca. Rotas administrativas: exigem sessão + mesma origem.
+
+import { HttpError, json, error, readJson, publicCors, isSameOrigin } from './lib/http.js';
+import { getSession, requireAdmin, startLogin, finishLogin, logoutCookie } from './lib/auth.js';
+import { validateGame, listGames, getGame, createGame, updateGame, deleteGame } from './lib/games.js';
+import { searchGames, getApp, syncHours } from './lib/steam.js';
+
+export default {
+  async fetch(request, env) {
+    try {
+      return await route(request, env);
+    } catch (e) {
+      if (e instanceof HttpError) return error(e.status, e.message);
+      console.error(e);
+      return error(500, 'Erro interno.');
+    }
+  },
+
+  // Roda todo dia (veja [triggers] no wrangler.toml).
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(syncHours(env).catch((e) => console.error('sync de horas falhou:', e.message)));
+  },
+};
+
+async function route(request, env) {
+  const url = new URL(request.url);
+  const { pathname } = url;
+  const method = request.method;
+  const cors = publicCors(request, env);
+
+  if (method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Max-Age': '86400' },
+    });
+  }
+
+  // ---------- Públicas ----------
+  if (method === 'GET' && pathname === '/api/health') return json({ ok: true });
+
+  if (method === 'GET' && pathname === '/api/games') {
+    const fresh = url.searchParams.has('fresh');
+    return json(await listGames(env.DB), 200, {
+      ...cors,
+      'cache-control': fresh ? 'no-store' : 'public, max-age=15, s-maxage=30',
+    });
+  }
+
+  let m = pathname.match(/^\/api\/games\/(\d+)$/);
+  if (m && method === 'GET') {
+    const game = await getGame(env.DB, Number(m[1]));
+    return game ? json(game, 200, { ...cors, 'cache-control': 'public, max-age=15' }) : error(404, 'Jogo não encontrado.');
+  }
+
+  // ---------- Autenticação ----------
+  if (pathname === '/api/auth/login' && method === 'GET') return startLogin(request, env);
+  if (pathname === '/api/auth/callback' && method === 'GET') return finishLogin(request, env);
+  if (pathname === '/api/auth/me' && method === 'GET') {
+    const session = await getSession(request, env);
+    return json(session ? { authenticated: true, login: session.login } : { authenticated: false }, 200, { 'cache-control': 'no-store' });
+  }
+  if (pathname === '/api/auth/logout' && method === 'POST') {
+    if (!isSameOrigin(request)) return error(403, 'Origem não permitida.');
+    return json({ ok: true }, 200, { 'Set-Cookie': logoutCookie() });
+  }
+
+  // ---------- Administrativas ----------
+  if (!pathname.startsWith('/api/')) return error(404, 'Não encontrado.');
+  await requireAdmin(request, env);
+  if (method !== 'GET' && !isSameOrigin(request)) return error(403, 'Origem não permitida.');
+
+  if (pathname === '/api/steam/search' && method === 'GET') {
+    return json(await searchGames(url.searchParams.get('q')), 200, { 'cache-control': 'no-store' });
+  }
+  m = pathname.match(/^\/api\/steam\/app\/(\d+)$/);
+  if (m && method === 'GET') return json(await getApp(env, m[1]), 200, { 'cache-control': 'no-store' });
+  if (pathname === '/api/steam/sync-hours' && method === 'POST') return json(await syncHours(env));
+
+  if (pathname === '/api/games' && method === 'POST') {
+    const { errors, value } = validateGame(await readJson(request));
+    if (errors.length) return json({ error: errors[0], errors }, 400);
+    try {
+      const id = await createGame(env.DB, value);
+      return json(await getGame(env.DB, id), 201);
+    } catch (e) {
+      if (/UNIQUE/i.test(String(e.message))) return error(409, 'Este jogo já está na biblioteca.');
+      throw e;
+    }
+  }
+
+  m = pathname.match(/^\/api\/games\/(\d+)$/);
+  if (m && method === 'PUT') {
+    const id = Number(m[1]);
+    const { errors, value } = validateGame(await readJson(request));
+    if (errors.length) return json({ error: errors[0], errors }, 400);
+    try {
+      if (!(await updateGame(env.DB, id, value))) return error(404, 'Jogo não encontrado.');
+    } catch (e) {
+      if (/UNIQUE/i.test(String(e.message))) return error(409, 'Já existe outro jogo com esse Steam App ID.');
+      throw e;
+    }
+    return json(await getGame(env.DB, id));
+  }
+  if (m && method === 'DELETE') {
+    return (await deleteGame(env.DB, Number(m[1]))) ? json({ ok: true }) : error(404, 'Jogo não encontrado.');
+  }
+
+  return error(404, 'Não encontrado.');
+}

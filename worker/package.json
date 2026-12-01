@@ -1,0 +1,17 @@
+{
+  "name": "poseidonkk-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API, login administrativo e painel do Poseidonkk (Cloudflare Workers + D1)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute poseidonkk --remote --file=./schema.sql",
+    "db:init:local": "wrangler d1 execute poseidonkk --local --file=./schema.sql",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

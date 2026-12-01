@@ -1,0 +1,15 @@
+{
+  "name": "poseidonkk-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Catálogo público do Poseidonkk (GitHub Pages)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  }
+}

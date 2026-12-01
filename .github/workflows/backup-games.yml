@@ -1,0 +1,47 @@
+name: Backup da biblioteca (games.json)
+
+# Uma vez por semana (e quando você mandar) copia a lista de jogos da API
+# para frontend/public/games.json. Esse arquivo é o "plano B" do site:
+# se o Cloudflare ficar fora do ar, o site continua mostrando seus jogos.
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar lista de jogos
+        id: fetch
+        run: |
+          API=$(grep -oP 'apiUrl:\s*"\K[^"]+' frontend/public/config.js || true)
+          if [ -z "$API" ]; then
+            echo "apiUrl vazio em frontend/public/config.js; nada a fazer."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          curl -fsS --retry 3 "$API/api/games?fresh=1" -o /tmp/games.json
+          python3 -c "import json;d=json.load(open('/tmp/games.json'));assert isinstance(d,list),'resposta inesperada'; print(len(d),'jogos')"
+          python3 -c "import json;d=json.load(open('/tmp/games.json'));json.dump(d,open('frontend/public/games.json','w'),ensure_ascii=False,indent=1)"
+      - name: Salvar se mudou
+        if: steps.fetch.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- frontend/public/games.json; then
+            echo "Sem mudanças."
+            exit 0
+          fi
+          git config user.name "poseidonkk-backup"
+          git config user.email "actions@users.noreply.github.com"
+          git add frontend/public/games.json
+          git commit -m "chore: backup automático da biblioteca"
+          git push
+          gh workflow run deploy-pages.yml

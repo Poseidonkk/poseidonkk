@@ -1,0 +1,187 @@
+// Validação e acesso ao banco para os jogos.
+
+const STATUSES = ['completed', 'playing', 'abandoned', 'backlog'];
+const SEP = '\u001f';
+
+const FIELDS = [
+  'steam_app_id', 'name', 'developer', 'publisher', 'description',
+  'cover_image', 'header_image', 'steam_url', 'release_date',
+  'rating', 'comment', 'status', 'is_favorite', 'is_featured', 'completed_100',
+  'hours_played', 'hours_source', 'started_at', 'finished_at',
+];
+
+function isoDate(v) {
+  if (v == null || v === '') return { ok: true, value: null };
+  const s = String(v).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return { ok: false };
+  const d = new Date(`${s}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) return { ok: false };
+  return { ok: true, value: s };
+}
+
+function httpsUrl(v) {
+  if (v == null || v === '') return { ok: true, value: null };
+  const s = String(v).trim();
+  if (s.length > 600) return { ok: false };
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' ? { ok: true, value: u.toString() } : { ok: false };
+  } catch {
+    return { ok: false };
+  }
+}
+
+const flag = (v) => (v === true || v === 1 || v === '1' || v === 'true' ? 1 : 0);
+
+// Retorna { errors: string[], value: objeto normalizado }.
+export function validateGame(b) {
+  const errors = [];
+  const out = {};
+
+  const text = (key, label, max, required = false) => {
+    const v = b[key] == null ? '' : String(b[key]).trim();
+    if (!v) {
+      if (required) errors.push(`${label} é obrigatório.`);
+      out[key] = null;
+    } else if (v.length > max) {
+      errors.push(`${label} passa de ${max} caracteres.`);
+    } else {
+      out[key] = v;
+    }
+  };
+  text('name', 'Nome', 200, true);
+  text('developer', 'Desenvolvedora', 200);
+  text('publisher', 'Publicadora', 200);
+  text('description', 'Descrição', 4000);
+  text('comment', 'Comentário', 4000);
+
+  for (const [key, label] of [['cover_image', 'Capa'], ['header_image', 'Imagem horizontal'], ['steam_url', 'Link da Steam']]) {
+    const r = httpsUrl(b[key]);
+    if (r.ok) out[key] = r.value;
+    else errors.push(`${label}: use um link https válido.`);
+  }
+
+  for (const [key, label] of [['release_date', 'Lançamento'], ['started_at', 'Data de início'], ['finished_at', 'Data de conclusão']]) {
+    const r = isoDate(b[key]);
+    if (r.ok) out[key] = r.value;
+    else errors.push(`${label}: use o formato AAAA-MM-DD.`);
+  }
+  if (out.started_at && out.finished_at && out.finished_at < out.started_at) {
+    errors.push('A conclusão não pode ser anterior ao início.');
+  }
+
+  if (b.steam_app_id == null || b.steam_app_id === '') out.steam_app_id = null;
+  else {
+    const n = Number(b.steam_app_id);
+    if (Number.isInteger(n) && n > 0) out.steam_app_id = n;
+    else errors.push('Steam App ID inválido.');
+  }
+
+  if (b.rating == null || b.rating === '') out.rating = null;
+  else {
+    const n = Number(b.rating);
+    if (Number.isFinite(n) && n >= 0 && n <= 10) out.rating = Math.round(n * 10) / 10;
+    else errors.push('A nota deve estar entre 0 e 10.');
+  }
+
+  if (b.hours_played == null || b.hours_played === '') out.hours_played = null;
+  else {
+    const n = Number(b.hours_played);
+    if (Number.isFinite(n) && n >= 0 && n <= 100000) out.hours_played = Math.round(n * 10) / 10;
+    else errors.push('Horas jogadas inválidas.');
+  }
+  out.hours_source = b.hours_source === 'steam' ? 'steam' : 'manual';
+
+  out.status = b.status == null || b.status === '' ? 'backlog' : String(b.status);
+  if (!STATUSES.includes(out.status)) errors.push('Status inválido.');
+
+  out.is_favorite = flag(b.is_favorite);
+  out.is_featured = flag(b.is_featured);
+  out.completed_100 = flag(b.completed_100);
+
+  const genres = [];
+  if (b.genres != null) {
+    if (!Array.isArray(b.genres)) errors.push('Gêneros inválidos.');
+    else {
+      for (const g of b.genres) {
+        const name = String(g).trim();
+        if (!name) continue;
+        if (name.length > 40) errors.push('Nome de gênero muito longo.');
+        else if (!genres.includes(name)) genres.push(name);
+      }
+      if (genres.length > 12) errors.push('No máximo 12 gêneros.');
+    }
+  }
+  out.genres = genres;
+
+  return { errors, value: out };
+}
+
+function toGame(row) {
+  const { genres_raw, ...g } = row;
+  return {
+    ...g,
+    is_favorite: !!g.is_favorite,
+    is_featured: !!g.is_featured,
+    completed_100: !!g.completed_100,
+    genres: genres_raw ? genres_raw.split(SEP) : [],
+  };
+}
+
+const SELECT = `
+  SELECT g.*, GROUP_CONCAT(ge.name, char(31)) AS genres_raw
+  FROM games g
+  LEFT JOIN game_genres gg ON gg.game_id = g.id
+  LEFT JOIN genres ge ON ge.id = gg.genre_id`;
+
+export async function listGames(db) {
+  const { results } = await db.prepare(`${SELECT} GROUP BY g.id ORDER BY g.created_at DESC, g.id DESC`).all();
+  return results.map(toGame);
+}
+
+export async function getGame(db, id) {
+  const row = await db.prepare(`${SELECT} WHERE g.id = ? GROUP BY g.id`).bind(id).first();
+  return row && row.id != null ? toGame(row) : null;
+}
+
+function genreStatements(db, id, genres) {
+  const stmts = [db.prepare('DELETE FROM game_genres WHERE game_id = ?').bind(id)];
+  for (const name of genres) {
+    stmts.push(db.prepare('INSERT OR IGNORE INTO genres (name) VALUES (?)').bind(name));
+    stmts.push(db.prepare('INSERT OR IGNORE INTO game_genres (game_id, genre_id) SELECT ?, id FROM genres WHERE name = ?').bind(id, name));
+  }
+  stmts.push(db.prepare('DELETE FROM genres WHERE id NOT IN (SELECT genre_id FROM game_genres)'));
+  return stmts;
+}
+
+export async function createGame(db, v) {
+  const insert = db
+    .prepare(`INSERT INTO games (${FIELDS.join(', ')}) VALUES (${FIELDS.map(() => '?').join(', ')}) RETURNING id`)
+    .bind(...FIELDS.map((f) => v[f] ?? null));
+  const batch = v.is_featured ? [db.prepare('UPDATE games SET is_featured = 0 WHERE is_featured = 1'), insert] : [insert];
+  const res = await db.batch(batch);
+  const id = res[res.length - 1].results[0].id;
+  await db.batch(genreStatements(db, id, v.genres));
+  return id;
+}
+
+export async function updateGame(db, id, v) {
+  const update = db
+    .prepare(`UPDATE games SET ${FIELDS.map((f) => `${f} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`)
+    .bind(...FIELDS.map((f) => v[f] ?? null), id);
+  const batch = v.is_featured
+    ? [db.prepare('UPDATE games SET is_featured = 0 WHERE is_featured = 1 AND id != ?').bind(id), update]
+    : [update];
+  const res = await db.batch(batch);
+  if (!res[res.length - 1].meta.changes) return false;
+  await db.batch(genreStatements(db, id, v.genres));
+  return true;
+}
+
+export async function deleteGame(db, id) {
+  const res = await db.batch([
+    db.prepare('DELETE FROM games WHERE id = ?').bind(id),
+    db.prepare('DELETE FROM genres WHERE id NOT IN (SELECT genre_id FROM game_genres)'),
+  ]);
+  return res[0].meta.changes > 0;
+}

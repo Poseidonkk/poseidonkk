@@ -1,0 +1,124 @@
+// Hero em rodízio: o favorito (escolhido no painel) vem primeiro, com efeito reforçado e mais tempo
+// na tela, seguido pelos jogos mais bem avaliados. Sem favorito, abre pelo mais bem avaliado.
+// O tempo de cada slide é a própria animação CSS da barrinha (pausa ao passar o mouse/focar).
+
+import { h, icon, img, artEl, heroSrc, fmtRating, excerpt, prefersReducedMotion, STATUS_LABEL } from './util.js';
+
+const FEATURED_MS = 9000;
+const NORMAL_MS = 6000;
+const MAX_SLIDES = 5;
+
+export function pickSlides(games) {
+  const rated = games
+    .filter((g) => g.rating != null)
+    .sort((a, b) => b.rating - a.rating || b.id - a.id);
+  const featured = games.find((g) => g.is_featured);
+  const rest = rated.filter((g) => !featured || g.id !== featured.id);
+  const list = featured ? [featured, ...rest] : rest;
+  return list.slice(0, MAX_SLIDES).map((game) => ({
+    game,
+    featured: !!featured && game.id === featured.id,
+    rank: rated.findIndex((g) => g.id === game.id) + 1,
+  }));
+}
+
+function buildSlide({ game: g, featured, rank }, i, total) {
+  const src = heroSrc(g);
+  const picture = img(src, { fallbacks: [g.header_image, g.cover_image].filter((u) => u && u !== src) });
+
+  return h(
+    'article',
+    { class: `slide${featured ? ' is-featured' : ''}`, role: 'group', 'aria-roledescription': 'slide', 'aria-label': `${i + 1} de ${total}` },
+    h('div', { class: 'slide__art' }, artEl(g), picture),
+    h('div', { class: 'slide__shade' }),
+    h('div', { class: 'slide__aura' }),
+    h(
+      'div',
+      { class: 'slide__body' },
+      featured
+        ? h('span', { class: 'eyebrow' }, icon('heart', 13), 'Favorito · destaque principal')
+        : h('span', { class: 'eyebrow' }, rank ? `Top ${rank} · mais bem avaliados` : 'Destaque'),
+      h('h2', { class: 'slide__title' }, g.name),
+      g.comment && h('p', { class: 'slide__quote' }, `“${excerpt(g.comment, 220)}”`),
+      h(
+        'div',
+        { class: 'slide__meta' },
+        g.rating != null && h('span', { class: 'slide__rating' }, fmtRating(g.rating), h('small', null, ' /10')),
+        ...g.genres.slice(0, 3).map((name) => h('span', { class: 'pill' }, name)),
+        !g.genres.length && h('span', { class: 'pill' }, STATUS_LABEL[g.status]),
+      ),
+      h(
+        'div',
+        { class: 'slide__actions' },
+        h('a', { class: 'btn btn--primary', href: `#/jogo/${g.id}` }, 'Ver detalhes'),
+        g.steam_url && h('a', { class: 'btn btn--ghost', href: g.steam_url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir na Steam'),
+      ),
+    ),
+  );
+}
+
+export function mountHero(root, games) {
+  const items = pickSlides(games);
+  if (!items.length) {
+    root.hidden = true;
+    return;
+  }
+
+  const slides = items.map((it, i) => buildSlide(it, i, items.length));
+  const multiple = items.length > 1;
+  let index = 0;
+  let playing = multiple && !prefersReducedMotion();
+
+  const tabs = items.map((it, i) =>
+    h(
+      'button',
+      {
+        type: 'button', role: 'tab', class: `tab${it.featured ? ' tab--fav' : ''}`, 'aria-selected': 'false',
+        'aria-label': `${it.featured ? 'Favorito: ' : ''}${it.game.name}`,
+        onclick: () => go(i),
+      },
+      h('span', { class: 'tab__track' }, h('span', { class: 'tab__fill', style: `--dur:${it.featured ? FEATURED_MS : NORMAL_MS}ms` })),
+    ),
+  );
+
+  const toggle = h('button', { type: 'button', class: 'hero__toggle', onclick: () => { playing = !playing; sync(); } });
+  const pager = h('div', { class: 'hero__pager', role: 'tablist', 'aria-label': 'Escolher destaque' }, tabs, toggle);
+  const stage = h('div', { class: 'hero__stage', 'aria-live': 'off' }, slides, multiple && pager);
+
+  function sync() {
+    slides.forEach((s, i) => {
+      const on = i === index;
+      s.classList.toggle('is-active', on);
+      s.setAttribute('aria-hidden', String(!on));
+      s.inert = !on;
+      tabs[i].setAttribute('aria-selected', String(on));
+      tabs[i].tabIndex = on ? 0 : -1;
+    });
+    stage.classList.toggle('is-featured', items[index].featured);
+    stage.classList.toggle('is-stopped', !playing);
+    toggle.setAttribute('aria-label', playing ? 'Pausar rodízio' : 'Retomar rodízio');
+    toggle.replaceChildren(icon(playing ? 'pause' : 'play', 16));
+    stage.setAttribute('aria-live', playing ? 'off' : 'polite');
+  }
+
+  function go(i) {
+    index = (i + items.length) % items.length;
+    sync();
+  }
+
+  // O fim da animação da barrinha ativa avança para o próximo slide.
+  stage.addEventListener('animationend', (e) => {
+    if (e.animationName === 'fill' && playing) go(index + 1);
+  });
+  pager.addEventListener('keydown', (e) => {
+    const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!dir) return;
+    e.preventDefault();
+    go(index + dir);
+    tabs[index].focus();
+  });
+
+  root.replaceChildren(stage);
+  root.hidden = false;
+  sync();
+}
