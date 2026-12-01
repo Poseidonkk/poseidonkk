@@ -4,5 +4,5 @@
 //         Exemplo: "https://poseidonkk-api.seu-usuario.workers.dev"
 //         Deixe vazio ("") para ver o site em modo demonstração, com jogos fictícios.
 window.POSEIDONKK_CONFIG = {
-  apiUrl: "",
+  apiUrl: "https://poseidonkk-api.poseidonkk.workers.dev",
 };
