@@ -5,6 +5,8 @@ import { mountLibrary, renderLibrary } from './library.js';
 import { mountHero } from './hero.js';
 import { initModal, openFromLocation } from './modal.js';
 import { renderStrip, renderInsights } from './insights.js';
+import { renderShelf } from './shelf.js';
+import { initScrollEffects } from './scroll.js';
 
 const NOTICES = {
   demo: 'Modo demonstração: estes jogos são fictícios. Para ver a sua biblioteca, coloque o endereço do Worker em config.js.',
@@ -45,7 +47,9 @@ async function start() {
   mountHero(document.getElementById('hero'), games);
   renderStrip(document.getElementById('strip'), games);
   renderInsights(document.getElementById('estatisticas'), document.getElementById('insights'), games);
+  renderShelf(document.getElementById('agora'), document.getElementById('shelfRow'), games);
   renderLibrary({ animate: true });
+  initScrollEffects();
   subscribe(() => renderLibrary());
   openFromLocation();
 }

@@ -3,67 +3,115 @@
 .hero[hidden] { display: none; }
 
 .hero__stage {
-  position: relative; isolation: isolate; display: grid; min-height: 460px;
-  border-radius: 28px; overflow: hidden; background: #071022; color: var(--on-media);
-  box-shadow: 0 0 0 1px rgba(110, 160, 255, 0.18), 0 40px 80px rgba(0, 0, 0, 0.4);
-  transition: box-shadow var(--dur-enter) var(--ease-out);
+  position: relative; isolation: isolate; display: grid; min-height: 560px;
+  border-radius: 32px; overflow: hidden; background: #060b17; color: var(--on-media);
+  box-shadow: 0 0 0 1px rgba(110, 160, 255, 0.18), 0 40px 90px rgba(0, 0, 0, 0.45);
+  transition: box-shadow 400ms var(--ease-out);
 }
-/* Slide do favorito: anel e brilho reforçados, com pulsação lenta (só opacidade). */
+/* Slide do favorito: anel e brilho reforçados, com respiração lenta (só opacidade). */
 .hero__stage.is-featured {
-  box-shadow: 0 0 0 1px rgba(92, 225, 255, 0.5), 0 0 90px rgba(47, 123, 255, 0.38), 0 40px 80px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 1px rgba(92, 225, 255, 0.5), 0 0 110px rgba(47, 123, 255, 0.34), 0 40px 90px rgba(0, 0, 0, 0.5);
 }
 .hero__stage::after {
   content: ''; position: absolute; inset: 0; z-index: 4; border-radius: inherit; pointer-events: none; opacity: 0;
-  box-shadow: inset 0 0 0 1px rgba(92, 225, 255, 0.85), inset 0 0 70px rgba(92, 225, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(92, 225, 255, 0.85), inset 0 0 70px rgba(92, 225, 255, 0.14);
 }
-.hero__stage.is-featured::after { opacity: 0.55; animation: pulse 9s ease-in-out infinite; }
-@keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.75; } }
+.hero__stage.is-featured::after { opacity: 0.5; animation: pulse 9s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.38; } 50% { opacity: 0.72; } }
 
+/* Cada slide ocupa a mesma célula. Saída rápida (180 ms), entrada mais longa e coreografada. */
 .slide {
-  grid-area: 1 / 1; position: relative; display: flex; align-items: flex-end;
+  grid-area: 1 / 1; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
   opacity: 0; visibility: hidden;
-  transition: opacity var(--dur-enter) var(--ease-out), visibility 0s linear var(--dur-enter);
+  transition: opacity 180ms var(--ease-out), visibility 0s linear 180ms;
 }
-.slide.is-active { opacity: 1; visibility: visible; transition-delay: 0s; }
+.slide.is-active { opacity: 1; visibility: visible; transition: opacity 320ms var(--ease-out); }
 
-.slide__art { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
-.slide__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Fundo: a própria arte do jogo, muito desfocada. */
+.slide__art { position: absolute; inset: 0; z-index: -2; overflow: hidden; background: #060b17; }
 .slide__art .art { position: absolute; inset: 0; }
+.slide__art img {
+  position: absolute; inset: -8%; width: 116%; height: 116%; object-fit: cover;
+  filter: blur(44px) saturate(1.3) brightness(0.8);
+}
 .slide__shade {
   position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(90deg, rgba(7, 11, 20, 0.94) 0%, rgba(7, 11, 20, 0.6) 48%, rgba(7, 11, 20, 0.1) 90%),
-              linear-gradient(0deg, rgba(7, 11, 20, 0.6), transparent 45%);
+  background:
+    linear-gradient(90deg, rgba(5, 9, 18, 0.9) 0%, rgba(5, 9, 18, 0.55) 46%, rgba(5, 9, 18, 0.15) 100%),
+    linear-gradient(0deg, rgba(5, 9, 18, 0.7), transparent 50%),
+    radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(5, 9, 18, 0.55) 100%);
 }
 .slide__aura {
-  position: absolute; z-index: -1; right: -8%; top: -30%; width: 70%; aspect-ratio: 1; border-radius: 50%; opacity: 0;
+  position: absolute; z-index: -1; right: 2%; top: -20%; width: 56%; aspect-ratio: 1; border-radius: 50%; opacity: 0;
   background: radial-gradient(circle, rgba(92, 225, 255, 0.16), transparent 66%);
+  transition: opacity 600ms var(--ease-out);
 }
 .slide.is-featured.is-active .slide__aura { opacity: 1; }
 
-.slide__body {
-  position: relative; max-width: 660px; padding: 56px 56px 72px; display: flex; flex-direction: column; gap: 20px;
-  opacity: 0; transform: translateY(8px);
-  transition: opacity var(--dur-enter) var(--ease-out), transform var(--dur-enter) var(--ease-out);
+/* Texto: lidera a coreografia, filho a filho. */
+.slide__body { position: relative; max-width: 700px; padding: 64px 24px 88px 64px; display: flex; flex-direction: column; gap: 22px; }
+.slide__body > * {
+  opacity: 0; transform: translateY(10px);
+  transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
 }
-.slide.is-active .slide__body { opacity: 1; transform: none; transition-delay: 60ms; }
+.slide.is-active .slide__body > * {
+  opacity: 1; transform: none;
+  transition: opacity 380ms var(--ease-out), transform 380ms var(--ease-out);
+  transition-delay: calc(var(--k, 0) * 45ms + 70ms);
+}
+
+.slide__top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.slide__idx { font-size: 12px; font-weight: 500; letter-spacing: 0.14em; color: var(--on-media-muted); font-variant-numeric: tabular-nums; opacity: 0.8; white-space: nowrap; }
 
 .eyebrow {
-  align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px;
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px; white-space: nowrap;
   border-radius: var(--radius-pill); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--cyan); background: rgba(92, 225, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(92, 225, 255, 0.35);
 }
 .slide:not(.is-featured) .eyebrow { color: var(--on-media-muted); background: rgba(255, 255, 255, 0.08); box-shadow: none; }
 
-.slide__title { font-family: var(--font-display); font-weight: 700; font-size: clamp(34px, 5.4vw, 64px); line-height: 1; letter-spacing: -0.03em; }
+.slide__title {
+  font-family: var(--font-display); font-weight: 700; font-size: clamp(40px, 6.2vw, 92px); line-height: 0.96; letter-spacing: -0.04em;
+  text-wrap: balance;
+}
 .slide__quote {
-  font-size: 17px; line-height: 1.55; color: var(--on-media-muted);
+  max-width: 52ch; font-size: 18px; line-height: 1.55; color: var(--on-media-muted);
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 .slide__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.slide__rating { font-family: var(--font-display); font-weight: 700; font-size: 40px; line-height: 1; }
-.slide__rating small { font-size: 16px; font-weight: 500; color: var(--on-media-muted); }
+.slide__rating { font-family: var(--font-display); font-weight: 700; font-size: 48px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.slide__rating small { font-size: 16px; font-weight: 500; color: var(--on-media-muted); letter-spacing: 0; }
 .pill { padding: 6px 12px; border-radius: var(--radius-pill); font-size: 13px; background: rgba(255, 255, 255, 0.09); color: var(--on-media); }
-.slide__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+.slide__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+
+/* Capa em primeiro plano: segue a coreografia, com parallax leve (só mouse) no contêiner externo. */
+.slide__poster {
+  padding: 56px 72px 56px 0;
+  transform: translate3d(calc(var(--px, 0) * 12px), calc(var(--py, 0) * 9px), 0);
+  transition: transform 320ms var(--ease-out);
+}
+.slide__poster-in {
+  position: relative; width: clamp(190px, 19vw, 280px); aspect-ratio: 2 / 3; border-radius: 18px; overflow: hidden; isolation: isolate;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 40px 80px rgba(0, 0, 0, 0.6), 0 0 80px rgba(0, 0, 0, 0.35);
+  opacity: 0; transform: translateY(14px) scale(0.96);
+  transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.slide.is-active .slide__poster-in {
+  opacity: 1; transform: none;
+  transition: opacity 460ms var(--ease-out) 140ms, transform 460ms var(--ease-out) 140ms;
+}
+.slide__poster-in .art, .slide__poster-in img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.slide__poster-in img { object-fit: cover; }
+.slide.is-featured .slide__poster-in {
+  box-shadow: 0 0 0 1px rgba(92, 225, 255, 0.7), 0 40px 80px rgba(0, 0, 0, 0.6), 0 0 90px rgba(92, 225, 255, 0.28);
+}
+/* O favorito ganha um brilho que cruza a capa uma única vez ao entrar. */
+.slide__foil {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.38) 50%, transparent 62%);
+}
+.slide.is-featured.is-active .slide__foil { animation: foil 1100ms var(--ease-out) 650ms 1 both; }
+@keyframes foil { from { opacity: 1; transform: translateX(-110%); } to { opacity: 1; transform: translateX(110%); } }
 
 /* Indicadores + pausa */
 .hero__pager { position: absolute; z-index: 5; right: 28px; bottom: 20px; display: flex; align-items: center; gap: 2px; }
@@ -84,12 +132,20 @@
 .hero__toggle:active { transform: scale(0.92); }
 @media (hover: hover) and (pointer: fine) { .hero__toggle:hover { color: #fff; } }
 
+@media (max-width: 960px) {
+  .slide__body { padding-left: 40px; }
+  .slide__poster { padding-right: 40px; }
+  .slide__poster-in { width: clamp(150px, 22vw, 200px); }
+}
 @media (max-width: 720px) {
-  .hero__stage { min-height: 420px; border-radius: 24px; }
-  .slide__body { padding: 64px 22px 28px; gap: 14px; }
-  .slide__shade { background: linear-gradient(180deg, rgba(7, 11, 20, 0.25) 0%, rgba(7, 11, 20, 0.94) 72%); }
+  .hero__stage { min-height: 460px; border-radius: 24px; }
+  .slide { grid-template-columns: minmax(0, 1fr); align-items: end; }
+  .slide__poster { display: none; }
+  .slide__body { padding: 72px 22px 28px; gap: 14px; }
+  .slide__shade { background: linear-gradient(180deg, rgba(5, 9, 18, 0.3) 0%, rgba(5, 9, 18, 0.92) 70%); }
   .slide__quote { font-size: 15px; -webkit-line-clamp: 2; }
-  .slide__rating { font-size: 30px; }
+  .slide__rating { font-size: 34px; }
+  .slide__title { font-size: clamp(36px, 11vw, 52px); }
   .hero__pager { right: auto; left: 12px; top: 8px; bottom: auto; }
   .slide__actions .btn { height: 44px; padding: 0 18px; }
 }

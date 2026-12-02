@@ -6,13 +6,18 @@ export function renderStrip(root, games) {
   const rated = games.filter((g) => g.rating != null);
   const avg = rated.length ? rated.reduce((s, g) => s + g.rating, 0) / rated.length : null;
   const items = [
-    [String(games.length), 'Jogos cadastrados'],
-    [String(games.filter((g) => g.status === 'completed').length), 'Jogos finalizados'],
-    [avg == null ? '—' : fmtRating(avg), 'Nota média'],
-    [String(games.filter((g) => g.completed_100).length), '100% concluídos'],
+    [games.length, 0, 'Jogos cadastrados'],
+    [games.filter((g) => g.status === 'completed').length, 0, 'Jogos finalizados'],
+    [avg, 1, 'Nota média'],
+    [games.filter((g) => g.completed_100).length, 0, '100% concluídos'],
   ];
   root.replaceChildren(
-    ...items.map(([v, l]) => h('div', { class: 'strip__item' }, h('span', { class: 'strip__value' }, v), h('span', { class: 'strip__label' }, l))),
+    ...items.map(([v, dec, l]) =>
+      h('div', { class: 'strip__item' },
+        // data-count: o número sobe de 0 até o valor quando a faixa aparece na tela (ver scroll.js).
+        h('span', { class: 'strip__value', dataset: v == null ? {} : { count: String(v), dec: String(dec) } }, v == null ? '—' : dec ? fmtRating(v) : String(v)),
+        h('span', { class: 'strip__label' }, l)),
+    ),
   );
 }
 
@@ -20,8 +25,8 @@ const bars = (rows, max) =>
   h(
     'ul',
     { class: 'bars' },
-    rows.map(([label, n]) =>
-      h('li', { class: 'bar' }, h('span', null, label), h('span', { class: 'bar__value' }, n),
+    rows.map(([label, n], i) =>
+      h('li', { class: 'bar', style: `--bi:${i}` }, h('span', null, label), h('span', { class: 'bar__value' }, n),
         h('span', { class: 'bar__track' }, h('span', { class: 'bar__fill', style: `--v:${max ? n / max : 0}` }))),
     ),
   );

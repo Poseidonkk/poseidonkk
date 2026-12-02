@@ -47,13 +47,15 @@ function buildCard(g) {
 
   return h(
     'a',
-    { class: 'card', href: `#/jogo/${g.id}`, dataset: { id: g.id } },
+    { class: 'card', href: `#/jogo/${g.id}`, dataset: { id: g.id, status: g.status } },
     h(
       'div',
       { class: 'card__media' },
       artEl(g),
       cover,
       wide,
+      h('span', { class: 'card__scrim' }),
+      h('span', { class: 'card__spot' }),
       g.completed_100 && h('span', { class: 'badge badge--full' }, '100%'),
       g.is_favorite && h('span', { class: 'badge badge--fav', title: 'Favorito' }, icon('heart', 15)),
       g.rating != null && h('span', { class: 'badge badge--rating' }, icon('star', 13), fmtRating(g.rating)),
@@ -101,6 +103,16 @@ export function mountLibrary() {
 
   els.genre.addEventListener('change', () => set({ genre: els.genre.value }));
   els.sort.addEventListener('change', () => set({ sort: els.sort.value }));
+  // Brilho que acompanha o mouse sobre a capa (só com mouse; não roda em toque).
+  els.games.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const m = e.target.closest?.('.card__media');
+    if (!m) return;
+    const r = m.getBoundingClientRect();
+    m.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    m.style.setProperty('--my', `${e.clientY - r.top}px`);
+  });
+
   const section = document.getElementById('biblioteca');
   els.search.addEventListener('input', () => {
     const typing = els.search.value.trim() !== '';

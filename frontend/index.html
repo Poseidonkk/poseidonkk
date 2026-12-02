@@ -73,12 +73,22 @@
     <h1 class="sr">Poseidonkk, minha biblioteca de jogos</h1>
     <div class="wrap"><p class="notice" id="notice" role="status" hidden></p></div>
 
-    <section class="wrap hero reveal" id="hero" aria-roledescription="carrossel" aria-label="Destaques da biblioteca" hidden></section>
+    <section class="wrap hero" data-reveal id="hero" aria-roledescription="carrossel" aria-label="Destaques da biblioteca" hidden></section>
 
-    <section class="wrap strip reveal" id="strip" aria-label="Resumo da biblioteca" style="--d:60ms"></section>
+    <section class="wrap strip" data-reveal id="strip" aria-label="Resumo da biblioteca" style="--d:80ms"></section>
+
+    <section class="wrap shelf" data-reveal id="agora" aria-labelledby="agoraTitle" hidden>
+      <header class="sec-head">
+        <p class="sec-eyebrow">Em andamento</p>
+        <h2 id="agoraTitle">Jogando agora</h2>
+      </header>
+      <div class="shelf__row" id="shelfRow"></div>
+    </section>
 
     <section class="wrap library" id="biblioteca" aria-labelledby="libTitle">
-      <div class="chips" id="chips" role="group" aria-label="Categorias"></div>
+      <header class="sec-head">
+        <p class="sec-eyebrow">Coleção</p>
+      </header>
       <div class="toolbar">
         <div class="toolbar__title">
           <h2 id="libTitle">Todos os jogos</h2>
@@ -96,20 +106,31 @@
           </label>
         </div>
       </div>
+      <div class="chips" id="chips" role="group" aria-label="Categorias"></div>
       <div class="games" id="games" data-layout="grid"></div>
       <p class="empty" id="empty" hidden></p>
     </section>
 
-    <section class="wrap insights" id="estatisticas" aria-labelledby="insTitle" hidden>
-      <h2 id="insTitle">Estatísticas</h2>
+    <section class="wrap insights" data-reveal id="estatisticas" aria-labelledby="insTitle" hidden>
+      <header class="sec-head">
+        <p class="sec-eyebrow">Em números</p>
+        <h2 id="insTitle">Estatísticas</h2>
+      </header>
       <div class="insights__grid" id="insights"></div>
     </section>
   </main>
 
   <footer class="footer">
-    <div class="wrap footer__in">
-      <span>Poseidonkk · biblioteca pessoal</span>
-      <span>Dados dos jogos via Steam</span>
+    <div class="wrap">
+      <div class="footer__in">
+        <nav class="footer__nav" aria-label="Rodapé">
+          <a href="#biblioteca">Biblioteca</a>
+          <a href="#estatisticas">Estatísticas</a>
+          <a href="#hero">Voltar ao topo</a>
+        </nav>
+        <span>Poseidonkk · biblioteca pessoal · dados dos jogos via Steam</span>
+      </div>
+      <p class="footer__mark" aria-hidden="true">Poseidonkk</p>
     </div>
   </footer>
 

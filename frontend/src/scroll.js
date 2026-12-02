@@ -1,0 +1,71 @@
+// Efeitos ligados à rolagem. Cada um acontece uma vez só e tem função clara:
+// entrada das seções, contagem dos números do resumo, barras das estatísticas,
+// estado do cabeçalho e seção atual no menu. Nada aqui roda ao filtrar ou pesquisar.
+
+const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const easeOut = (t) => 1 - (1 - t) ** 3;
+
+function countUp(el) {
+  const to = Number(el.dataset.count);
+  const dec = Number(el.dataset.dec || 0);
+  if (!Number.isFinite(to) || reduce()) return;
+  const fmt = (n) => (dec ? n.toFixed(dec).replace('.', ',') : String(Math.round(n)));
+  const t0 = performance.now();
+  const dur = 900;
+  const tick = (now) => {
+    const k = Math.min(1, (now - t0) / dur);
+    el.textContent = fmt(to * easeOut(k));
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  el.textContent = fmt(0);
+  requestAnimationFrame(tick);
+}
+
+export function initScrollEffects() {
+  const targets = [...document.querySelectorAll('[data-reveal]')];
+
+  if ('IntersectionObserver' in window && !reduce()) {
+    document.documentElement.classList.add('js-reveal');
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          e.target.classList.add('in');
+          e.target.querySelectorAll('[data-count]').forEach(countUp);
+          io.unobserve(e.target);
+        }
+      },
+      { rootMargin: '0px 0px -8% 0px', threshold: 0.1 },
+    );
+    targets.forEach((t) => io.observe(t));
+  } else {
+    targets.forEach((t) => t.classList.add('in'));
+  }
+
+  // Cabeçalho: ganha borda e mais fundo depois que a página rola.
+  const bar = document.querySelector('.topbar');
+  const links = new Map([...document.querySelectorAll('.nav a[href^="#"]')].map((a) => [a.getAttribute('href').slice(1), a]));
+  const onScroll = () => {
+    bar.classList.toggle('is-scrolled', window.scrollY > 12);
+    if (window.scrollY < 240) links.forEach((l) => l.removeAttribute('aria-current')); // no topo, nenhuma seção marcada
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // Menu: marca a seção que está na tela.
+  if ('IntersectionObserver' in window && links.size) {
+    const spy = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const a = links.get(e.target.id);
+          if (a && e.isIntersecting) {
+            links.forEach((l) => l.removeAttribute('aria-current'));
+            a.setAttribute('aria-current', 'true');
+          }
+        }
+      },
+      { rootMargin: '-35% 0px -55% 0px' },
+    );
+    links.forEach((_, id) => { const s = document.getElementById(id); if (s) spy.observe(s); });
+  }
+}

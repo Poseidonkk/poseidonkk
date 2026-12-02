@@ -1,6 +1,6 @@
 // Hero em rodízio: o favorito (escolhido no painel) vem primeiro, com efeito reforçado e mais tempo
 // na tela, seguido pelos jogos mais bem avaliados. Sem favorito, abre pelo mais bem avaliado.
-// O tempo de cada slide é a própria animação CSS da barrinha (pausa ao passar o mouse/focar).
+// O tempo de cada slide é um temporizador próprio (pausa ao passar o mouse ou focar por teclado).
 
 import { h, icon, img, artEl, heroSrc, fmtRating, excerpt, STATUS_LABEL } from './util.js';
 
@@ -23,46 +23,41 @@ export function pickSlides(games) {
 }
 
 function buildSlide({ game: g, featured, rank }, i, total) {
-  // Começa com a mesma imagem horizontal usada nos cards (sempre existe) e troca pela
-  // versão grande da Steam só se ela realmente carregar.
-  const big = heroSrc(g);
-  const wide = g.header_image || g.cover_image || big;
-  const picture = img(wide, { eager: true, fallbacks: [g.cover_image, big].filter((u) => u && u !== wide) });
-  if (picture && big && big !== wide) {
-    const probe = new Image();
-    probe.referrerPolicy = 'no-referrer';
-    probe.onload = () => { if (probe.naturalWidth > 600) picture.src = big; };
-    probe.src = big;
-  }
+  // Fundo: a própria arte do jogo bem desfocada (esconde a baixa resolução e dá o clima de cor).
+  // Primeiro plano: a capa vertical.
+  const bgSrc = g.header_image || g.cover_image || heroSrc(g);
+  const posterSrc = g.cover_image || g.header_image || heroSrc(g);
+  const bg = img(bgSrc, { eager: true, fallbacks: [g.cover_image, g.header_image].filter((u) => u && u !== bgSrc) });
+  const poster = img(posterSrc, { eager: true, fallbacks: [g.header_image, g.cover_image].filter((u) => u && u !== posterSrc) });
+  const idx = `${String(i + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+
+  const body = [
+    h('div', { class: 'slide__top' },
+      featured
+        ? h('span', { class: 'eyebrow' }, icon('heart', 13), 'Favorito · destaque principal')
+        : h('span', { class: 'eyebrow' }, rank ? `Top ${rank} · mais bem avaliados` : 'Destaque'),
+      total > 1 && h('span', { class: 'slide__idx', 'aria-hidden': 'true' }, idx)),
+    h('h2', { class: 'slide__title' }, g.name),
+    g.comment && h('p', { class: 'slide__quote' }, `“${excerpt(g.comment, 220)}”`),
+    h('div', { class: 'slide__meta' },
+      g.rating != null && h('span', { class: 'slide__rating' }, fmtRating(g.rating), h('small', null, ' /10')),
+      ...g.genres.slice(0, 3).map((name) => h('span', { class: 'pill' }, name)),
+      !g.genres.length && h('span', { class: 'pill' }, STATUS_LABEL[g.status])),
+    h('div', { class: 'slide__actions' },
+      h('a', { class: 'btn btn--primary', href: `#/jogo/${g.id}` }, 'Ver detalhes'),
+      g.steam_url && h('a', { class: 'btn btn--ghost', href: g.steam_url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir na Steam')),
+  ].filter(Boolean);
+  body.forEach((el, k) => el.style.setProperty('--k', k));
 
   return h(
     'article',
     { class: `slide${featured ? ' is-featured' : ''}`, role: 'group', 'aria-roledescription': 'slide', 'aria-label': `${i + 1} de ${total}` },
-    h('div', { class: 'slide__art' }, artEl(g), picture),
+    h('div', { class: 'slide__art' }, artEl(g), bg),
     h('div', { class: 'slide__shade' }),
     h('div', { class: 'slide__aura' }),
-    h(
-      'div',
-      { class: 'slide__body' },
-      featured
-        ? h('span', { class: 'eyebrow' }, icon('heart', 13), 'Favorito · destaque principal')
-        : h('span', { class: 'eyebrow' }, rank ? `Top ${rank} · mais bem avaliados` : 'Destaque'),
-      h('h2', { class: 'slide__title' }, g.name),
-      g.comment && h('p', { class: 'slide__quote' }, `“${excerpt(g.comment, 220)}”`),
-      h(
-        'div',
-        { class: 'slide__meta' },
-        g.rating != null && h('span', { class: 'slide__rating' }, fmtRating(g.rating), h('small', null, ' /10')),
-        ...g.genres.slice(0, 3).map((name) => h('span', { class: 'pill' }, name)),
-        !g.genres.length && h('span', { class: 'pill' }, STATUS_LABEL[g.status]),
-      ),
-      h(
-        'div',
-        { class: 'slide__actions' },
-        h('a', { class: 'btn btn--primary', href: `#/jogo/${g.id}` }, 'Ver detalhes'),
-        g.steam_url && h('a', { class: 'btn btn--ghost', href: g.steam_url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir na Steam'),
-      ),
-    ),
+    h('div', { class: 'slide__body' }, body),
+    h('div', { class: 'slide__poster', 'aria-hidden': 'true' },
+      h('div', { class: 'slide__poster-in' }, artEl(g), poster, h('span', { class: 'slide__foil' }))),
   );
 }
 
@@ -162,6 +157,20 @@ export function mountHero(root, games) {
     go(index + dir);
     tabs[index].focus();
   });
+
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let raf = 0;
+    stage.addEventListener('pointermove', (e) => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const r = stage.getBoundingClientRect();
+        stage.style.setProperty('--px', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
+        stage.style.setProperty('--py', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+      });
+    });
+    stage.addEventListener('pointerleave', () => { stage.style.setProperty('--px', 0); stage.style.setProperty('--py', 0); });
+  }
 
   root.replaceChildren(stage);
   root.hidden = false;
