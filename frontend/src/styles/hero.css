@@ -27,19 +27,18 @@
 }
 .slide.is-active { opacity: 1; visibility: visible; transition: opacity 320ms var(--ease-out); }
 
-/* Fundo: a própria arte do jogo, muito desfocada. */
+/* Fundo: a imagem do jogo preenchendo toda a área. */
 .slide__art { position: absolute; inset: 0; z-index: -2; overflow: hidden; background: #060b17; }
 .slide__art .art { position: absolute; inset: 0; }
-.slide__art img {
-  position: absolute; inset: -8%; width: 116%; height: 116%; object-fit: cover;
-  filter: blur(44px) saturate(1.3) brightness(0.8);
-}
+.slide__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; filter: brightness(0.88) saturate(1.08); }
+/* Imagem pequena esticada: suaviza para não ficar serrilhada. */
+.slide__art img.is-lowres { transform: scale(1.1); filter: blur(10px) brightness(0.82) saturate(1.15); }
+/* Escurece onde fica o texto e deixa a imagem aparecer no resto. */
 .slide__shade {
   position: absolute; inset: 0; z-index: -1;
   background:
-    linear-gradient(90deg, rgba(5, 9, 18, 0.9) 0%, rgba(5, 9, 18, 0.55) 46%, rgba(5, 9, 18, 0.15) 100%),
-    linear-gradient(0deg, rgba(5, 9, 18, 0.7), transparent 50%),
-    radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(5, 9, 18, 0.55) 100%);
+    linear-gradient(90deg, rgba(5, 9, 18, 0.88) 0%, rgba(5, 9, 18, 0.5) 42%, rgba(5, 9, 18, 0.08) 100%),
+    linear-gradient(0deg, rgba(5, 9, 18, 0.6), transparent 45%);
 }
 .slide__aura {
   position: absolute; z-index: -1; right: 2%; top: -20%; width: 56%; aspect-ratio: 1; border-radius: 50%; opacity: 0;
@@ -116,14 +115,10 @@
 /* Indicadores + pausa */
 .hero__pager { position: absolute; z-index: 5; right: 28px; bottom: 20px; display: flex; align-items: center; gap: 2px; }
 .tab { display: flex; align-items: center; justify-content: center; height: 44px; min-width: 40px; padding: 0 3px; border: 0; background: none; }
-.tab__track { display: block; width: 36px; height: 4px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.24); overflow: hidden; }
-.tab--fav .tab__track { width: 56px; background: rgba(92, 225, 255, 0.3); }
-.tab__fill { display: block; width: 100%; height: 100%; background: var(--cyan); transform: scaleX(0); transform-origin: left; }
-.tab[aria-selected='true'] .tab__fill { animation: fill var(--dur, 6000ms) linear forwards; }
-.hero__stage.is-stopped .tab[aria-selected='true'] .tab__fill { animation: none; transform: scaleX(1); }
+.tab__track { display: block; width: 40px; height: 5px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.24); overflow: hidden; }
+.tab--fav .tab__track { width: 64px; background: rgba(92, 225, 255, 0.3); }
+.tab__fill { display: block; width: 100%; height: 100%; background: var(--cyan); transform: scaleX(0); transform-origin: left; will-change: transform; } /* escala vem de hero.js */
 .tab--fav[aria-selected='true'] .tab__fill { box-shadow: 0 0 12px var(--cyan); }
-@keyframes fill { to { transform: scaleX(1); } }
-.hero__stage.is-paused .tab__fill { animation-play-state: paused; }
 
 .hero__toggle {
   width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--radius-pill);

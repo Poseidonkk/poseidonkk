@@ -23,11 +23,24 @@ export function pickSlides(games) {
 }
 
 function buildSlide({ game: g, featured, rank }, i, total) {
-  // Fundo: a própria arte do jogo bem desfocada (esconde a baixa resolução e dá o clima de cor).
-  // Primeiro plano: a capa vertical.
-  const bgSrc = g.header_image || g.cover_image || heroSrc(g);
-  const posterSrc = g.cover_image || g.header_image || heroSrc(g);
-  const bg = img(bgSrc, { eager: true, fallbacks: [g.cover_image, g.header_image].filter((u) => u && u !== bgSrc) });
+  // Fundo: a imagem do jogo preenchendo a área toda (também é o que aparece no celular).
+  // Começa pela imagem horizontal, que sempre existe, e troca pela versão grande da Steam se ela carregar.
+  // Primeiro plano (só no desktop): a capa vertical.
+  const wide = g.header_image || g.cover_image;
+  const big = heroSrc(g);
+  const bgSrc = wide || big;
+  const bg = img(bgSrc, { eager: true, fallbacks: [g.cover_image, big].filter((u) => u && u !== bgSrc) });
+  if (bg) {
+    // Imagem pequena esticada ficaria serrilhada: suaviza só nesse caso.
+    bg.addEventListener('load', () => bg.classList.toggle('is-lowres', bg.naturalWidth < 1000));
+    if (big && big !== bgSrc) {
+      const probe = new Image();
+      probe.referrerPolicy = 'no-referrer';
+      probe.onload = () => { if (probe.naturalWidth >= 1000) bg.src = big; };
+      probe.src = big;
+    }
+  }
+  const posterSrc = g.cover_image || g.header_image || big;
   const poster = img(posterSrc, { eager: true, fallbacks: [g.header_image, g.cover_image].filter((u) => u && u !== posterSrc) });
   const idx = `${String(i + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
 
@@ -86,7 +99,7 @@ export function mountHero(root, games) {
         'aria-label': `${it.featured ? 'Favorito: ' : ''}${it.game.name}`,
         onclick: () => go(i),
       },
-      h('span', { class: 'tab__track' }, h('span', { class: 'tab__fill', style: `--dur:${it.featured ? FEATURED_MS : NORMAL_MS}ms` })),
+      h('span', { class: 'tab__track' }, h('span', { class: 'tab__fill' })),
     ),
   );
 
@@ -121,11 +134,30 @@ export function mountHero(root, games) {
 
   const duration = () => (items[index].featured ? FEATURED_MS : NORMAL_MS);
   const stopTimer = () => { clearTimeout(timer); timer = null; };
+  // Barra de progresso: a aba ativa enche conforme o tempo do slide passa. Calculada aqui (e não em
+  // animação CSS) para continuar funcionando com "reduzir movimento" e para pausar de forma exata.
+  let raf = 0;
+  const progress = () => {
+    if (!playing) return 1; // parado: aba ativa fica cheia
+    const left = held || !timer ? remaining : remaining - (performance.now() - startedAt);
+    return Math.min(1, Math.max(0, 1 - left / duration()));
+  };
+  function paint() {
+    tabs.forEach((t, i) => { t.firstChild.firstChild.style.transform = `scaleX(${i === index ? progress().toFixed(4) : 0})`; });
+  }
+  function loop() {
+    cancelAnimationFrame(raf);
+    paint();
+    if (playing && !held && timer) raf = requestAnimationFrame(loop);
+  }
+
   function arm() {
     stopTimer();
-    if (!playing || held || !multiple) return;
-    startedAt = performance.now();
-    timer = setTimeout(() => go(index + 1), Math.max(0, remaining));
+    if (playing && !held && multiple) {
+      startedAt = performance.now();
+      timer = setTimeout(() => go(index + 1), Math.max(0, remaining));
+    }
+    loop();
   }
   function restart() { remaining = duration(); arm(); }
 
