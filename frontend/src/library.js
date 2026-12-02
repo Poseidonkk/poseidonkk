@@ -27,14 +27,28 @@ const SORTERS = {
   recent: (a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || b.id - a.id,
 };
 
+// Busca: cada palavra digitada deve ser o INÍCIO de uma palavra ("war" acha Warframe e God of War,
+// mas não "software"). Nome vem antes; desenvolvedora/publisher só entram como segunda opção.
+const wordsOf = (text) => norm(text).split(/[^a-z0-9]+/).filter(Boolean);
+const startsAll = (words, tokens) => tokens.every((t) => words.some((w) => w.startsWith(t)));
+
+function searchRank(g, tokens) {
+  if (startsAll(wordsOf(g.name), tokens)) return 0;
+  if (startsAll(wordsOf(`${g.developer || ''} ${g.publisher || ''}`), tokens)) return 1;
+  return -1;
+}
+
 export function visibleGames() {
   const cat = CATEGORIES.find((c) => c.id === state.cat) || CATEGORIES[0];
-  const q = norm(state.query.trim());
-  return state.games
-    .filter((g) => cat.test(g))
-    .filter((g) => !state.genre || g.genres.includes(state.genre))
-    .filter((g) => !q || norm(`${g.name} ${g.developer || ''} ${g.publisher || ''}`).includes(q))
-    .sort(SORTERS[state.sort] || SORTERS['rating-desc']);
+  const tokens = wordsOf(state.query.trim());
+  const sorter = SORTERS[state.sort] || SORTERS['rating-desc'];
+  let list = state.games.filter((g) => cat.test(g)).filter((g) => !state.genre || g.genres.includes(state.genre));
+  if (!tokens.length) return list.sort(sorter);
+  return list
+    .map((g) => ({ g, rank: searchRank(g, tokens) }))
+    .filter((x) => x.rank >= 0)
+    .sort((a, b) => a.rank - b.rank || sorter(a.g, b.g))
+    .map((x) => x.g);
 }
 
 const els = {};
