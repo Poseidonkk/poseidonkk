@@ -1,0 +1,88 @@
+/* Tokens de design. Os três temas só trocam estas variáveis. */
+
+:root {
+  --font-display: 'Sora', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-press: 100ms;
+  --dur-hover: 150ms;
+  --dur-enter: 240ms;
+
+  --radius-s: 12px;
+  --radius-m: 16px;
+  --radius-l: 24px;
+  --radius-pill: 999px;
+
+  /* Sobre imagens (hero, selos de cards) o texto é sempre claro, em qualquer tema. */
+  --on-media: #eaf0ff;
+  --on-media-muted: #c4d0ea;
+  --media-glass: rgba(7, 11, 20, 0.72);
+  --cyan: #5ce1ff;
+
+  --accent: #1f63e8;
+  --accent-fg: #ffffff;
+  --accent-glow: rgba(31, 99, 232, 0.5);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #070b14;
+  --bg-glow: rgba(47, 123, 255, 0.2);
+  --bg-glow-2: rgba(92, 225, 255, 0.06);
+  --grain: 0.045;
+  --surface: #0c1322;
+  --surface-2: #111b30;
+  --line: rgba(110, 160, 255, 0.14);
+  --line-strong: rgba(110, 160, 255, 0.3);
+  --text: #eaf0ff;
+  --text-2: #c4d0ea;
+  --muted: #93a3c4;
+  --link: #6aa8ff;
+  --highlight: #5ce1ff;
+  --shadow-card: 0 14px 32px rgba(0, 0, 0, 0.45);
+  --shadow-lift: 0 18px 40px rgba(0, 0, 0, 0.55), 0 0 28px rgba(47, 123, 255, 0.25);
+  --overlay: rgba(3, 6, 12, 0.72);
+}
+
+:root[data-theme='amoled'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-glow: rgba(47, 123, 255, 0.12);
+  --bg-glow-2: rgba(92, 225, 255, 0.04);
+  --grain: 0.04;
+  --surface: #06080d;
+  --surface-2: #0b1018;
+  --line: rgba(110, 160, 255, 0.12);
+  --line-strong: rgba(110, 160, 255, 0.28);
+  --text: #f2f6ff;
+  --text-2: #c4d0ea;
+  --muted: #8c9bb8;
+  --link: #6aa8ff;
+  --highlight: #5ce1ff;
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.8);
+  --shadow-lift: 0 18px 40px rgba(0, 0, 0, 0.9), 0 0 24px rgba(47, 123, 255, 0.22);
+  --overlay: rgba(0, 0, 0, 0.82);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f3f6fc;
+  --bg-glow: rgba(47, 123, 255, 0.1);
+  --bg-glow-2: rgba(20, 86, 216, 0.05);
+  --grain: 0.06;
+  --surface: #ffffff;
+  --surface-2: #e9eef8;
+  --line: rgba(10, 20, 48, 0.1);
+  --line-strong: rgba(10, 20, 48, 0.22);
+  --text: #0a1430;
+  --text-2: #2a3a5e;
+  --muted: #4a5a7a;
+  --link: #1456d8;
+  --highlight: #0a7fa8;
+  --accent: #1456d8;
+  --accent-glow: rgba(20, 86, 216, 0.35);
+  --shadow-card: 0 12px 26px rgba(10, 20, 48, 0.16);
+  --shadow-lift: 0 18px 38px rgba(10, 20, 48, 0.22), 0 0 24px rgba(20, 86, 216, 0.18);
+  --overlay: rgba(10, 20, 48, 0.5);
+}
