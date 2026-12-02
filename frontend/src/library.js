@@ -101,7 +101,18 @@ export function mountLibrary() {
 
   els.genre.addEventListener('change', () => set({ genre: els.genre.value }));
   els.sort.addEventListener('change', () => set({ sort: els.sort.value }));
-  els.search.addEventListener('input', () => set({ query: els.search.value }));
+  const section = document.getElementById('biblioteca');
+  els.search.addEventListener('input', () => {
+    const typing = els.search.value.trim() !== '';
+    // Ao começar a digitar, vai para o topo da biblioteca (uma vez só).
+    if (typing && !section.classList.contains('is-searching')) {
+      section.classList.add('is-searching');
+      section.scrollIntoView({ block: 'start' });
+    } else if (!typing) {
+      section.classList.remove('is-searching');
+    }
+    set({ query: els.search.value });
+  });
 }
 
 export function renderLibrary({ animate = false } = {}) {

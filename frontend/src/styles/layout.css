@@ -102,3 +102,10 @@
   .tools { justify-content: flex-start; }
   .search { flex-basis: 100%; max-width: none; order: -1; }
 }
+
+/* Pesquisa: a seção mantém altura mínima para a página não "pular" quando poucos resultados restam. */
+/* Links de âncora ficam abaixo da barra fixa (não usar scroll-padding no html: ele puxa a página ao digitar na busca). */
+main > section[id] { scroll-margin-top: 88px; }
+.library.is-searching { min-height: 100vh; }
+html, .library, .games { overflow-anchor: none; }
+@media (max-width: 720px) { main > section[id] { scroll-margin-top: 8px; } }

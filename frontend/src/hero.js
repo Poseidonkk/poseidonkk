@@ -2,7 +2,7 @@
 // na tela, seguido pelos jogos mais bem avaliados. Sem favorito, abre pelo mais bem avaliado.
 // O tempo de cada slide é a própria animação CSS da barrinha (pausa ao passar o mouse/focar).
 
-import { h, icon, img, artEl, heroSrc, fmtRating, excerpt, prefersReducedMotion, STATUS_LABEL } from './util.js';
+import { h, icon, img, artEl, heroSrc, fmtRating, excerpt, STATUS_LABEL } from './util.js';
 
 const FEATURED_MS = 9000;
 const NORMAL_MS = 6000;
@@ -23,8 +23,17 @@ export function pickSlides(games) {
 }
 
 function buildSlide({ game: g, featured, rank }, i, total) {
-  const src = heroSrc(g);
-  const picture = img(src, { eager: true, fallbacks: [g.header_image, g.cover_image].filter((u) => u && u !== src) });
+  // Começa com a mesma imagem horizontal usada nos cards (sempre existe) e troca pela
+  // versão grande da Steam só se ela realmente carregar.
+  const big = heroSrc(g);
+  const wide = g.header_image || g.cover_image || big;
+  const picture = img(wide, { eager: true, fallbacks: [g.cover_image, big].filter((u) => u && u !== wide) });
+  if (picture && big && big !== wide) {
+    const probe = new Image();
+    probe.referrerPolicy = 'no-referrer';
+    probe.onload = () => { if (probe.naturalWidth > 600) picture.src = big; };
+    probe.src = big;
+  }
 
   return h(
     'article',
@@ -67,7 +76,12 @@ export function mountHero(root, games) {
   const slides = items.map((it, i) => buildSlide(it, i, items.length));
   const multiple = items.length > 1;
   let index = 0;
-  let playing = multiple && !prefersReducedMotion();
+  let playing = multiple; // gira sozinho; o botão de pausa fica sempre disponível
+  let timer = null;
+  let startedAt = 0;
+  let remaining = 0;
+  let held = false; // mouse em cima ou foco por teclado: segura o tempo
+  let hoverIgnored = false;
 
   const tabs = items.map((it, i) =>
     h(
@@ -81,7 +95,16 @@ export function mountHero(root, games) {
     ),
   );
 
-  const toggle = h('button', { type: 'button', class: 'hero__toggle', onclick: () => { playing = !playing; sync(); } });
+  const toggle = h('button', {
+    type: 'button',
+    class: 'hero__toggle',
+    onclick: () => {
+      playing = !playing;
+      hoverIgnored = playing; // acabou de dar play com o mouse em cima: não segurar até sair
+      sync();
+      restart();
+    },
+  });
   const pager = h('div', { class: 'hero__pager', role: 'tablist', 'aria-label': 'Escolher destaque' }, tabs, toggle);
   const stage = h('div', { class: 'hero__stage', 'aria-live': 'off' }, slides, multiple && pager);
 
@@ -101,15 +124,37 @@ export function mountHero(root, games) {
     stage.setAttribute('aria-live', playing ? 'off' : 'polite');
   }
 
+  const duration = () => (items[index].featured ? FEATURED_MS : NORMAL_MS);
+  const stopTimer = () => { clearTimeout(timer); timer = null; };
+  function arm() {
+    stopTimer();
+    if (!playing || held || !multiple) return;
+    startedAt = performance.now();
+    timer = setTimeout(() => go(index + 1), Math.max(0, remaining));
+  }
+  function restart() { remaining = duration(); arm(); }
+
   function go(i) {
     index = (i + items.length) % items.length;
     sync();
+    restart();
   }
 
-  // O fim da animação da barrinha ativa avança para o próximo slide.
-  stage.addEventListener('animationend', (e) => {
-    if (e.animationName === 'fill' && playing) go(index + 1);
-  });
+  function updateHold() {
+    const hovering = !hoverIgnored && matchMedia('(hover: hover)').matches && stage.matches(':hover');
+    const keyboard = !!stage.querySelector(':focus-visible');
+    const next = hovering || keyboard || document.hidden;
+    if (next === held) return;
+    if (next && timer) remaining -= performance.now() - startedAt;
+    held = next;
+    stage.classList.toggle('is-paused', held);
+    arm();
+  }
+  stage.addEventListener('mouseenter', updateHold);
+  stage.addEventListener('mouseleave', () => { hoverIgnored = false; updateHold(); });
+  stage.addEventListener('focusin', updateHold);
+  stage.addEventListener('focusout', () => setTimeout(updateHold, 0));
+  document.addEventListener('visibilitychange', updateHold);
   pager.addEventListener('keydown', (e) => {
     const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!dir) return;
@@ -121,4 +166,5 @@ export function mountHero(root, games) {
   root.replaceChildren(stage);
   root.hidden = false;
   sync();
+  restart();
 }

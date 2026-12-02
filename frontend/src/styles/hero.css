@@ -75,7 +75,7 @@
 .hero__stage.is-stopped .tab[aria-selected='true'] .tab__fill { animation: none; transform: scaleX(1); }
 .tab--fav[aria-selected='true'] .tab__fill { box-shadow: 0 0 12px var(--cyan); }
 @keyframes fill { to { transform: scaleX(1); } }
-.hero__stage:hover .tab__fill, .hero__stage:focus-within .tab__fill, .hero__stage.is-paused .tab__fill { animation-play-state: paused; }
+.hero__stage.is-paused .tab__fill { animation-play-state: paused; }
 
 .hero__toggle {
   width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--radius-pill);
