@@ -60,27 +60,27 @@
 }
 
 .slide__top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.slide__idx { font-size: 12px; font-weight: 500; letter-spacing: 0.14em; color: var(--on-media-muted); font-variant-numeric: tabular-nums; opacity: 0.8; white-space: nowrap; }
+.slide__idx { font-size: 0.75rem; font-weight: 500; letter-spacing: 0.14em; color: var(--on-media-muted); font-variant-numeric: tabular-nums; opacity: 0.8; white-space: nowrap; }
 
 .eyebrow {
-  align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px; white-space: nowrap;
-  border-radius: var(--radius-pill); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 1.875rem; padding: 4px 14px; max-width: 100%; white-space: normal;
+  border-radius: var(--radius-pill); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--cyan); background: rgba(92, 225, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(92, 225, 255, 0.35);
 }
 .slide:not(.is-featured) .eyebrow { color: var(--on-media-muted); background: rgba(255, 255, 255, 0.08); box-shadow: none; }
 
 .slide__title {
-  font-family: var(--font-display); font-weight: 700; font-size: clamp(40px, 6.2vw, 92px); line-height: 0.96; letter-spacing: -0.04em;
+  font-family: var(--font-display); font-weight: 700; font-size: clamp(2.5rem, 6.2vw, 5.75rem); line-height: 0.96; letter-spacing: -0.04em;
   text-wrap: balance;
 }
 .slide__quote {
-  max-width: 52ch; font-size: 18px; line-height: 1.55; color: var(--on-media-muted);
+  max-width: 52ch; font-size: 1.125rem; line-height: 1.55; color: var(--on-media-muted);
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 .slide__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.slide__rating { font-family: var(--font-display); font-weight: 700; font-size: 48px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.slide__rating small { font-size: 16px; font-weight: 500; color: var(--on-media-muted); letter-spacing: 0; }
-.pill { padding: 6px 12px; border-radius: var(--radius-pill); font-size: 13px; background: rgba(255, 255, 255, 0.09); color: var(--on-media); }
+.slide__rating { font-family: var(--font-display); font-weight: 700; font-size: 3rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.slide__rating small { font-size: 1rem; font-weight: 500; color: var(--on-media-muted); letter-spacing: 0; }
+.pill { padding: 6px 12px; border-radius: var(--radius-pill); font-size: 0.8125rem; background: rgba(255, 255, 255, 0.09); color: var(--on-media); }
 .slide__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
 
 /* Capa em primeiro plano: segue a coreografia, com parallax leve (só mouse) no contêiner externo. */
@@ -138,9 +138,9 @@
   .slide__poster { display: none; }
   .slide__body { padding: 72px 22px 28px; gap: 14px; }
   .slide__shade { background: linear-gradient(180deg, rgba(5, 9, 18, 0.3) 0%, rgba(5, 9, 18, 0.92) 70%); }
-  .slide__quote { font-size: 15px; -webkit-line-clamp: 2; }
-  .slide__rating { font-size: 34px; }
-  .slide__title { font-size: clamp(36px, 11vw, 52px); }
+  .slide__quote { font-size: 0.9375rem; -webkit-line-clamp: 2; }
+  .slide__rating { font-size: 2.125rem; }
+  .slide__title { font-size: clamp(2.25rem, 11vw, 3.25rem); }
   .hero__pager { right: auto; left: 12px; top: 8px; bottom: auto; }
-  .slide__actions .btn { height: 44px; padding: 0 18px; }
+  .slide__actions .btn { min-height: 2.75rem; padding: 0 18px; }
 }

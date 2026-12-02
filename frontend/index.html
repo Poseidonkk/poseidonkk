@@ -78,11 +78,17 @@
     <section class="wrap strip" data-reveal id="strip" aria-label="Resumo da biblioteca" style="--d:80ms"></section>
 
     <section class="wrap shelf" data-reveal id="agora" aria-labelledby="agoraTitle" hidden>
-      <header class="sec-head">
-        <p class="sec-eyebrow">Em andamento</p>
-        <h2 id="agoraTitle">Jogando agora</h2>
-      </header>
-      <div class="shelf__row" id="shelfRow"></div>
+      <div class="shelf__top">
+        <header class="sec-head">
+          <p class="sec-eyebrow">Em andamento</p>
+          <h2 id="agoraTitle">Jogando agora</h2>
+        </header>
+        <div class="shelf__nav" id="shelfNav" hidden>
+          <button type="button" class="shelf__btn" id="shelfPrev" aria-label="Jogos anteriores"></button>
+          <button type="button" class="shelf__btn" id="shelfNext" aria-label="Próximos jogos"></button>
+        </div>
+      </div>
+      <div class="shelf__row" id="shelfRow" tabindex="-1"></div>
     </section>
 
     <section class="wrap library" id="biblioteca" aria-labelledby="libTitle">
