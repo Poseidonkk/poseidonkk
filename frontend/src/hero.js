@@ -90,6 +90,7 @@ export function mountHero(root, games) {
   let remaining = 0;
   let held = false; // mouse em cima ou foco por teclado: segura o tempo
   let hoverIgnored = false;
+  let dragging = false; // arrastando com mouse ou dedo: segura o tempo
 
   const tabs = items.map((it, i) =>
     h(
@@ -170,7 +171,7 @@ export function mountHero(root, games) {
   function updateHold() {
     const hovering = !hoverIgnored && matchMedia('(hover: hover)').matches && stage.matches(':hover');
     const keyboard = !!stage.querySelector(':focus-visible');
-    const next = hovering || keyboard || document.hidden;
+    const next = hovering || keyboard || dragging || document.hidden;
     if (next === held) return;
     if (next && timer) remaining -= performance.now() - startedAt;
     held = next;
@@ -202,6 +203,47 @@ export function mountHero(root, games) {
       });
     });
     stage.addEventListener('pointerleave', () => { stage.style.setProperty('--px', 0); stage.style.setProperty('--py', 0); });
+  }
+
+  // Arrastar para trocar de destaque (mouse e toque). Só passa a valer depois de alguns pixels,
+  // então um clique simples continua abrindo o jogo; o arrasto nunca dispara o clique.
+  if (multiple) {
+    const THRESHOLD = 8; // pixels até começar a contar como arrasto
+    const SWIPE = 60; // pixels para trocar de slide
+    let startX = 0, startY = 0, dx = 0, id = null, active = false, moved = false;
+    stage.addEventListener('pointerdown', (e) => {
+      if ((e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('.hero__pager')) return;
+      id = e.pointerId; startX = e.clientX; startY = e.clientY; dx = 0; active = true; moved = false;
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!active || e.pointerId !== id) return;
+      dx = e.clientX - startX;
+      if (!moved) {
+        if (Math.abs(dx) < THRESHOLD || Math.abs(dx) < Math.abs(e.clientY - startY)) return;
+        moved = true; dragging = true;
+        try { stage.setPointerCapture(id); } catch (err) {}
+        stage.classList.add('is-dragging');
+        updateHold();
+      }
+      stage.style.setProperty('--dx', dx.toFixed(0));
+    });
+    const finish = (e) => {
+      if (!active || e.pointerId !== id) return;
+      active = false;
+      if (!moved) return;
+      stage.classList.remove('is-dragging');
+      stage.style.setProperty('--dx', 0);
+      dragging = false;
+      if (e.type === 'pointerup' && Math.abs(dx) >= SWIPE) go(index + (dx < 0 ? 1 : -1));
+      updateHold();
+      // o clique que o navegador dispara ao soltar não pode abrir links
+      const stop = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+      stage.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => stage.removeEventListener('click', stop, { capture: true }), 0);
+    };
+    stage.addEventListener('pointerup', finish);
+    stage.addEventListener('pointercancel', finish);
+    stage.addEventListener('dragstart', (e) => e.preventDefault());
   }
 
   root.replaceChildren(stage);

@@ -144,3 +144,12 @@
   .hero__pager { right: auto; left: 12px; top: 8px; bottom: auto; }
   .slide__actions .btn { min-height: 2.75rem; padding: 0 18px; }
 }
+
+/* Destaque "sólido": sem seleção de texto, arrasto lateral para trocar de slide. */
+.hero__stage { user-select: none; -webkit-user-select: none; touch-action: pan-y; cursor: grab; }
+.hero__stage img { -webkit-user-drag: none; user-drag: none; }
+.hero__stage a, .hero__stage button { cursor: pointer; }
+.hero__stage.is-dragging { cursor: grabbing; }
+.hero__stage.is-dragging a, .hero__stage.is-dragging button { cursor: grabbing; }
+.hero__stage .slide.is-active .slide__body { transform: translateX(calc(var(--dx, 0) * 0.3px)); transition: transform 320ms var(--ease-out); }
+.hero__stage.is-dragging .slide.is-active .slide__body { transition: none; }
