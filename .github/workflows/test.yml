@@ -1,0 +1,38 @@
+name: Testes
+
+# Roda os testes do Worker e do site a cada mudança. Não publica nada.
+
+on:
+  push:
+    branches: [main]
+    paths: ["worker/**", "frontend/**", ".github/workflows/test.yml"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Testes do Worker
+        working-directory: worker
+        run: |
+          npm ci
+          npm test
+
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Testes do site
+        working-directory: frontend
+        run: npm test

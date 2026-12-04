@@ -1,0 +1,19 @@
+{
+  "name": "Poseidonkk · Game Library",
+  "short_name": "Poseidonkk",
+  "description": "Minha biblioteca pessoal de jogos.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070B14",
+  "theme_color": "#070B14",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

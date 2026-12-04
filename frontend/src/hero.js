@@ -96,8 +96,8 @@ export function mountHero(root, games) {
     h(
       'button',
       {
-        type: 'button', role: 'tab', class: `tab${it.featured ? ' tab--fav' : ''}`, 'aria-selected': 'false',
-        'aria-label': `${it.featured ? 'Favorito: ' : ''}${it.game.name}`,
+        type: 'button', class: `tab${it.featured ? ' tab--fav' : ''}`,
+        'aria-label': `Destaque ${i + 1} de ${items.length}: ${it.featured ? 'favorito, ' : ''}${it.game.name}`,
         onclick: () => go(i),
       },
       h('span', { class: 'tab__track' }, h('span', { class: 'tab__fill' })),
@@ -114,7 +114,7 @@ export function mountHero(root, games) {
       restart();
     },
   });
-  const pager = h('div', { class: 'hero__pager', role: 'tablist', 'aria-label': 'Escolher destaque' }, tabs, toggle);
+  const pager = h('div', { class: 'hero__pager', role: 'group', 'aria-label': 'Escolher destaque' }, tabs, toggle);
   const stage = h('div', { class: 'hero__stage', 'aria-live': 'off' }, slides, multiple && pager);
 
   function sync() {
@@ -123,8 +123,8 @@ export function mountHero(root, games) {
       s.classList.toggle('is-active', on);
       s.setAttribute('aria-hidden', String(!on));
       s.inert = !on;
-      tabs[i].setAttribute('aria-selected', String(on));
-      tabs[i].tabIndex = on ? 0 : -1;
+      if (on) tabs[i].setAttribute('aria-current', 'true');
+      else tabs[i].removeAttribute('aria-current');
     });
     stage.classList.toggle('is-featured', items[index].featured);
     stage.classList.toggle('is-stopped', !playing);

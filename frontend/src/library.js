@@ -2,7 +2,8 @@
 // Pesquisa e filtros são resolvidos no navegador, então a resposta é instantânea (sem animação).
 
 import { state, set } from './store.js';
-import { h, icon, img, artEl, hue, norm, fmtRating, excerpt, yearOf, STATUS_LABEL } from './util.js';
+import { h, icon, img, artEl, hue, fmtRating, excerpt, yearOf, STATUS_LABEL } from './util.js';
+import { wordsOf, searchRank } from './search.js';
 
 export const CATEGORIES = [
   { id: 'all', label: 'Todos', test: () => true },
@@ -20,23 +21,12 @@ const byRating = (dir) => (a, b) => {
   if (b.rating == null) return -1;
   return (a.rating - b.rating) * dir || b.id - a.id;
 };
-const SORTERS = {
+export const SORTERS = {
   'rating-desc': byRating(-1),
   'rating-asc': byRating(1),
   name: (a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }),
   recent: (a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || b.id - a.id,
 };
-
-// Busca: cada palavra digitada deve ser o INÍCIO de uma palavra ("war" acha Warframe e God of War,
-// mas não "software"). Nome vem antes; desenvolvedora/publisher só entram como segunda opção.
-const wordsOf = (text) => norm(text).split(/[^a-z0-9]+/).filter(Boolean);
-const startsAll = (words, tokens) => tokens.every((t) => words.some((w) => w.startsWith(t)));
-
-function searchRank(g, tokens) {
-  if (startsAll(wordsOf(g.name), tokens)) return 0;
-  if (startsAll(wordsOf(`${g.developer || ''} ${g.publisher || ''}`), tokens)) return 1;
-  return -1;
-}
 
 export function visibleGames() {
   const cat = CATEGORIES.find((c) => c.id === state.cat) || CATEGORIES[0];
@@ -49,6 +39,33 @@ export function visibleGames() {
     .filter((x) => x.rank >= 0)
     .sort((a, b) => a.rank - b.rank || sorter(a.g, b.g))
     .map((x) => x.g);
+}
+
+// Filtros no endereço (?q=war&cat=playing&genre=RPG&sort=name): o link filtrado pode ser compartilhado.
+const PARAMS = { q: 'query', cat: 'cat', genre: 'genre', sort: 'sort' };
+const DEFAULTS = { query: '', cat: 'all', genre: '', sort: 'rating-desc' };
+
+export function filtersFromUrl(games) {
+  const p = new URLSearchParams(location.search);
+  const out = {};
+  const q = (p.get('q') || '').slice(0, 100);
+  if (q.trim()) out.query = q;
+  if (CATEGORIES.some((c) => c.id === p.get('cat'))) out.cat = p.get('cat');
+  if (p.get('sort') in SORTERS) out.sort = p.get('sort');
+  const genre = p.get('genre');
+  if (genre && games.some((g) => g.genres.includes(genre))) out.genre = genre;
+  return out;
+}
+
+export function syncUrl() {
+  const p = new URLSearchParams(location.search);
+  for (const [param, key] of Object.entries(PARAMS)) {
+    if (state[key] && state[key] !== DEFAULTS[key]) p.set(param, state[key]);
+    else p.delete(param);
+  }
+  const qs = p.toString();
+  const next = `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`;
+  if (next !== `${location.pathname}${location.search}${location.hash}`) history.replaceState(history.state, '', next);
 }
 
 const els = {};
@@ -128,6 +145,19 @@ export function mountLibrary() {
   });
 
   const section = document.getElementById('biblioteca');
+  els.search.value = state.query;
+  if (state.query.trim()) section.classList.add('is-searching');
+  els.search.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (els.search.value) {
+      e.preventDefault();
+      els.search.value = '';
+      section.classList.remove('is-searching');
+      set({ query: '' });
+    } else {
+      els.search.blur();
+    }
+  });
   els.search.addEventListener('input', () => {
     const typing = els.search.value.trim() !== '';
     // Ao começar a digitar, vai para o topo da biblioteca (uma vez só).
@@ -160,9 +190,18 @@ export function renderLibrary({ animate = false } = {}) {
 
   els.empty.hidden = list.length > 0;
   if (!list.length) {
-    els.empty.textContent = state.games.length
-      ? 'Nenhum jogo encontrado com esses filtros.'
-      : 'A biblioteca ainda está vazia. Adicione jogos pelo painel administrativo.';
+    const filtered = state.games.length > 0;
+    els.empty.replaceChildren(
+      filtered ? 'Nenhum jogo encontrado com esses filtros.' : 'A biblioteca ainda está vazia. Adicione jogos pelo painel administrativo.',
+      filtered && h('button', {
+        type: 'button', class: 'btn btn--ghost empty__clear',
+        onclick: () => {
+          els.search.value = '';
+          document.getElementById('biblioteca').classList.remove('is-searching');
+          set({ cat: 'all', genre: '', query: '' });
+        },
+      }, 'Limpar filtros'),
+    );
   }
 }
 

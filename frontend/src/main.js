@@ -1,7 +1,7 @@
 import { loadGames } from './api.js';
 import { state, set, subscribe } from './store.js';
 import { initTheme, savedLayout, saveLayout } from './theme.js';
-import { mountLibrary, renderLibrary } from './library.js';
+import { mountLibrary, renderLibrary, filtersFromUrl, syncUrl } from './library.js';
 import { mountHero } from './hero.js';
 import { initModal, openFromLocation } from './modal.js';
 import { renderStrip, renderInsights } from './insights.js';
@@ -36,6 +36,8 @@ async function start() {
 
   const { games, source } = await loadGames();
   state.games = games;
+  Object.assign(state, filtersFromUrl(games));
+  document.getElementById('skeleton')?.remove();
 
   const notice = document.getElementById('notice');
   if (NOTICES[source]) {
@@ -50,7 +52,7 @@ async function start() {
   renderShelf(document.getElementById('agora'), document.getElementById('shelfRow'), games);
   renderLibrary({ animate: true });
   initScrollEffects();
-  subscribe(() => renderLibrary());
+  subscribe(() => { renderLibrary(); syncUrl(); });
   openFromLocation();
 }
 

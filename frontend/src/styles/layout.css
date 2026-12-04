@@ -181,3 +181,20 @@ html, .library, .games { overflow-anchor: none; }
 
 /* Texto grande (ajuste do sistema/navegador) ou zoom: títulos quebram em vez de estourar a tela. */
 h1, h2, h3, .slide__title, .card__title, .shelf__name, .modal__title, .rank a span { overflow-wrap: anywhere; }
+
+/* Estado vazio com botão para limpar filtros. */
+.empty__clear { display: block; margin: 16px auto 0; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.empty__clear:hover { background: var(--surface-2); }
+
+/* Esqueleto mostrado enquanto a biblioteca carrega. */
+.skeleton { display: grid; gap: 20px; margin-top: 24px; }
+.skeleton__hero, .skeleton__row i {
+  display: block; border-radius: 32px; background: var(--surface);
+  background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.06) 50%, transparent 70%);
+  background-size: 220% 100%; animation: skeleton-shimmer 1.6s linear infinite;
+}
+.skeleton__hero { min-height: 420px; }
+.skeleton__row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+.skeleton__row i { aspect-ratio: 2 / 3; border-radius: 18px; }
+.skeleton__row i:nth-child(n + 5) { display: none; }
+@keyframes skeleton-shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }

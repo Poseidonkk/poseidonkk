@@ -12,6 +12,7 @@ let lastOrigin = null;
 let openedByClick = false;
 let closeTimer = 0;
 let currentId = null;
+const BASE_TITLE = document.title;
 
 const ROUTE = /^#\/jogo\/(\d+)$/;
 
@@ -21,6 +22,7 @@ function buildContent(g) {
     { class: 'modal__banner' },
     artEl(g),
     img(heroSrc(g), { fallbacks: [g.header_image, g.cover_image] }),
+    h('span', { class: 'modal__grab', 'aria-hidden': 'true' }),
     h('button', { type: 'button', class: 'modal__close', 'aria-label': 'Fechar', onclick: requestClose }, icon('close', 18)),
   );
 
@@ -79,11 +81,13 @@ function show(id) {
     return hide(true);
   }
   clearTimeout(closeTimer);
+  resetDrag();
   dlg.classList.remove('is-closing');
   dlg.replaceChildren(...buildContent(g));
   dlg.setAttribute('aria-labelledby', 'modalTitle');
   dlg.scrollTop = 0;
   currentId = id;
+  document.title = `${g.name} · Poseidonkk`;
 
   if (!dlg.open) {
     dlg.showModal();
@@ -104,16 +108,19 @@ function show(id) {
 
 function hide(immediate = false) {
   currentId = null;
+  document.title = BASE_TITLE;
   if (!dlg.open) return;
   dlg.classList.remove('is-open');
   if (immediate || prefersReducedMotion()) {
     dlg.close();
+    resetDrag();
     return;
   }
   dlg.classList.add('is-closing');
   closeTimer = setTimeout(() => {
     dlg.close();
     dlg.classList.remove('is-closing');
+    resetDrag();
   }, 190);
 }
 
@@ -140,8 +147,76 @@ export function openGame(id, originEl) {
   location.hash = `#/jogo/${id}`;
 }
 
+// ---------- Arrastar para baixo para fechar (só no celular) ----------
+// Só vale quando o conteúdo está no topo; arrastar para cima ou rolar o texto continua normal.
+const MOBILE = '(max-width: 720px)';
+const CLOSE_DISTANCE = 120; // pixels arrastados para fechar
+const CLOSE_SPEED = 0.6; // pixels por milissegundo (um "tapa" rápido também fecha)
+
+function resetDrag() {
+  if (!dlg) return;
+  dlg.classList.remove('is-dragging');
+  dlg.style.removeProperty('transform');
+  dlg.style.removeProperty('opacity');
+  dlg.style.removeProperty('transition');
+}
+
+function initSwipeToClose() {
+  let startY = 0, startX = 0, lastY = 0, lastT = 0, speed = 0, tracking = false, dragging = false;
+
+  dlg.addEventListener('touchstart', (e) => {
+    if (!matchMedia(MOBILE).matches || e.touches.length !== 1 || dlg.scrollTop > 0 || dlg.classList.contains('is-closing')) return;
+    tracking = true; dragging = false;
+    startY = lastY = e.touches[0].clientY; startX = e.touches[0].clientX; lastT = e.timeStamp; speed = 0;
+  }, { passive: true });
+
+  dlg.addEventListener('touchmove', (e) => {
+    if (!tracking) return;
+    const t = e.touches[0];
+    const dy = t.clientY - startY;
+    if (!dragging) {
+      if (dlg.scrollTop > 0 || dy < -4) { tracking = false; return; } // é rolagem normal
+      if (dy < 8 || dy < Math.abs(t.clientX - startX)) return; // ainda não é um arrasto para baixo
+      dragging = true;
+      dlg.classList.add('is-dragging');
+      dlg.style.transition = 'none';
+    }
+    e.preventDefault(); // não deixa a página puxar para atualizar nem rolar junto
+    const dt = Math.max(1, e.timeStamp - lastT);
+    speed = (t.clientY - lastY) / dt;
+    lastY = t.clientY; lastT = e.timeStamp;
+    // Resistência leve: o modal acompanha o dedo, com um pouco de atraso.
+    dlg.style.transform = `translateY(${Math.max(0, dy) * 0.9}px)`;
+  }, { passive: false });
+
+  const end = (e) => {
+    if (!tracking) return;
+    tracking = false;
+    if (!dragging) return;
+    dragging = false;
+    const dy = Math.max(0, lastY - startY);
+    const close = e.type === 'touchend' && (dy > CLOSE_DISTANCE || speed > CLOSE_SPEED);
+    dlg.classList.remove('is-dragging');
+    if (!close) {
+      // Solta antes do limite: volta ao lugar com a transição normal.
+      dlg.style.removeProperty('transition');
+      dlg.style.removeProperty('transform');
+      return;
+    }
+    const ms = prefersReducedMotion() ? 0 : 200;
+    dlg.style.transition = `transform ${ms}ms var(--ease-out), opacity ${ms}ms var(--ease-out)`;
+    dlg.style.transform = 'translateY(100%)';
+    dlg.style.opacity = '0';
+    setTimeout(requestClose, ms);
+  };
+  dlg.addEventListener('touchend', end);
+  dlg.addEventListener('touchcancel', end);
+}
+
 export function initModal() {
+  // (o gesto é ligado abaixo, depois de dlg existir)
   dlg = document.getElementById('modal');
+  initSwipeToClose();
   dlg.addEventListener('click', (e) => { if (e.target === dlg) requestClose(); });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); requestClose(); });
   window.addEventListener('hashchange', syncFromHash);
