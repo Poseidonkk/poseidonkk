@@ -21,32 +21,43 @@ export function renderStrip(root, games) {
   );
 }
 
-const bars = (rows, max) =>
+// Cada linha é um botão: ao clicar, a biblioteca abre já filtrada por aquele item.
+// rows: [rótulo, quantidade, filtro | null]. Sem filtro (ou sem jogos), a linha fica só informativa.
+const bars = (rows, max, onPick) =>
   h(
     'ul',
     { class: 'bars' },
-    rows.map(([label, n], i) =>
-      h('li', { class: 'bar', style: `--bi:${i}` }, h('span', null, label), h('span', { class: 'bar__value' }, n),
-        h('span', { class: 'bar__track' }, h('span', { class: 'bar__fill', style: `--v:${max ? n / max : 0}` }))),
-    ),
+    rows.map(([label, n, patch], i) => {
+      const body = [
+        h('span', { class: 'bar__label' }, label), h('span', { class: 'bar__value' }, n),
+        h('span', { class: 'bar__track' }, h('span', { class: 'bar__fill', style: `--v:${max ? n / max : 0}` })),
+      ];
+      return h('li', { style: `--bi:${i}` },
+        patch && n > 0 && onPick
+          ? h('button', {
+              type: 'button', class: 'bar bar--link', 'aria-label': `Ver ${n} ${n === 1 ? 'jogo' : 'jogos'}: ${label}`,
+              onclick: () => onPick(patch),
+            }, body)
+          : h('div', { class: 'bar' }, body));
+    }),
   );
 
 const panel = (title, ...children) => h('article', { class: 'panel' }, h('h3', null, title), ...children);
 
-export function renderInsights(section, root, games) {
+export function renderInsights(section, root, games, onPick) {
   if (!games.length) {
     section.hidden = true;
     return;
   }
   const panels = [];
 
-  const byStatus = Object.keys(STATUS_LABEL).map((k) => [STATUS_LABEL[k], games.filter((g) => g.status === k).length]);
-  panels.push(panel('Por status', bars(byStatus, Math.max(...byStatus.map((r) => r[1])))));
+  const byStatus = Object.keys(STATUS_LABEL).map((k) => [STATUS_LABEL[k], games.filter((g) => g.status === k).length, { cat: k }]);
+  panels.push(panel('Por status', bars(byStatus, Math.max(...byStatus.map((r) => r[1])), onPick)));
 
   const counts = new Map();
   for (const g of games) for (const name of g.genres) counts.set(name, (counts.get(name) || 0) + 1);
   const topGenres = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR')).slice(0, 6);
-  if (topGenres.length) panels.push(panel('Gêneros mais jogados', bars(topGenres, topGenres[0][1])));
+  if (topGenres.length) panels.push(panel('Gêneros mais jogados', bars(topGenres.map(([name, n]) => [name, n, { genre: name }]), topGenres[0][1], onPick)));
 
   const top = games.filter((g) => g.rating != null).sort((a, b) => b.rating - a.rating || b.id - a.id).slice(0, 5);
   if (top.length) {

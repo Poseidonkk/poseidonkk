@@ -146,6 +146,31 @@ html.js-reveal .insights.in .panel:nth-child(2) { transition-delay: 70ms; }
 html.js-reveal .insights.in .panel:nth-child(3) { transition-delay: 140ms; }
 html.js-reveal .insights.in .panel:nth-child(4) { transition-delay: 210ms; }
 .bar__value { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Linhas clicáveis (status e gêneros): mesmo visual, com resposta ao passar o mouse e ao tocar. */
+.bar--link { width: 100%; padding: 8px 10px; margin: -8px -10px; width: calc(100% + 20px); border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 180ms var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.bar--link .bar__value::after { content: '\2192'; display: inline-block; margin-left: 8px; opacity: 0; transform: translateX(-4px); transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); color: var(--highlight); }
+.bar--link:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+.bar--link:active { transform: scale(0.985); }
+@media (hover: hover) {
+  .bar--link:hover { background: var(--surface-2); }
+  .bar--link:hover .bar__value { color: var(--text); }
+  .bar--link:hover .bar__value::after { opacity: 1; transform: none; }
+  .bar--link:hover .bar__fill { filter: brightness(1.12); }
+}
+
+/* Brilho lento que cruza a barra, de tempos em tempos, para a seção não parecer parada. */
+.bar__fill { position: relative; overflow: hidden; }
+.bar__fill::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+}
+html.js-reveal .insights.in .bar__fill::after { animation: bar-sheen 5.6s ease-in-out calc(var(--bi, 0) * 380ms + 1600ms) infinite; }
+@keyframes bar-sheen {
+  0% { opacity: 1; transform: translateX(-110%); }
+  32% { opacity: 1; transform: translateX(110%); }
+  33%, 100% { opacity: 0; transform: translateX(110%); }
+}
 .rank { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .rank a { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; margin-inline: -10px; border-radius: 10px; font-size: 0.875rem; }
 .rank b { font-family: var(--font-display); font-weight: 600; color: var(--highlight); }

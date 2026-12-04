@@ -1,7 +1,7 @@
 import { loadGames } from './api.js';
 import { state, set, subscribe } from './store.js';
 import { initTheme, savedLayout, saveLayout } from './theme.js';
-import { mountLibrary, renderLibrary, filtersFromUrl, syncUrl } from './library.js';
+import { mountLibrary, renderLibrary, filtersFromUrl, syncUrl, applyFilter } from './library.js';
 import { mountHero } from './hero.js';
 import { initModal, openFromLocation } from './modal.js';
 import { renderStrip, renderInsights } from './insights.js';
@@ -48,7 +48,7 @@ async function start() {
   mountLibrary();
   mountHero(document.getElementById('hero'), games);
   renderStrip(document.getElementById('strip'), games);
-  renderInsights(document.getElementById('estatisticas'), document.getElementById('insights'), games);
+  renderInsights(document.getElementById('estatisticas'), document.getElementById('insights'), games, applyFilter);
   renderShelf(document.getElementById('agora'), document.getElementById('shelfRow'), games);
   renderLibrary({ animate: true });
   initScrollEffects();

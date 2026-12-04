@@ -45,6 +45,18 @@ export function visibleGames() {
 const PARAMS = { q: 'query', cat: 'cat', genre: 'genre', sort: 'sort' };
 const DEFAULTS = { query: '', cat: 'all', genre: '', sort: 'rating-desc' };
 
+// Aplica um filtro vindo de fora (ex.: clique nas estatísticas) e leva o visitante até a lista.
+export function applyFilter(patch) {
+  const section = document.getElementById('biblioteca');
+  els.search.value = '';
+  section.classList.remove('is-searching');
+  set({ query: '', cat: 'all', genre: '', ...patch });
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  section.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  els.title.setAttribute('tabindex', '-1');
+  els.title.focus({ preventScroll: true });
+}
+
 export function filtersFromUrl(games) {
   const p = new URLSearchParams(location.search);
   const out = {};
