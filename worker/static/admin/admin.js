@@ -19,7 +19,7 @@ function h(tag, attrs, ...children) {
   return el;
 }
 
-const state = { user: null, games: [], selectedId: null, filter: '', tab: 'games', settings: null };
+const state = { user: null, games: [], selectedId: null, filter: '', statusFilter: '', order: 'alpha', tab: 'games', settings: null };
 const STATUS = { completed: 'Finalizado', playing: 'Em andamento', abandoned: 'Abandonado', backlog: 'Na fila' };
 const LOGIN_ERRORS = {
   'nao-autorizado': 'Esta conta do GitHub não tem permissão para acessar o painel.',
@@ -95,8 +95,14 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 function renderList() {
   const box = $('#list');
   const q = norm(state.filter);
-  const items = state.games.filter((g) => !q || norm(g.name).includes(q));
-  $('#count').textContent = `${state.games.length} ${state.games.length === 1 ? 'jogo' : 'jogos'}`;
+  const items = state.games
+    .filter((g) => !q || norm(g.name).includes(q))
+    .filter((g) => !state.statusFilter || g.status === state.statusFilter)
+    .sort(state.order === 'added'
+      ? (a, b) => b.id - a.id // adicionados por último primeiro
+      : (a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base', numeric: true }) || a.id - b.id);
+  const filtered = items.length !== state.games.length;
+  $('#count').textContent = filtered ? `${items.length} de ${state.games.length} jogos` : `${state.games.length} ${state.games.length === 1 ? 'jogo' : 'jogos'}`;
   if (!items.length) {
     box.replaceChildren(h('p', { class: 'empty' }, state.games.length ? 'Nada encontrado.' : 'Nenhum jogo ainda. Use "Novo jogo".'));
     return;
@@ -417,6 +423,13 @@ async function renderGamesTab(body) {
           h('div', null, h('h2', { id: 'libH' }, 'Biblioteca'), h('span', { class: 'sub', id: 'count' })),
           h('button', { type: 'button', class: 'btn', onclick: () => { state.selectedId = null; renderList(); renderEditor(null); $('#steam-q')?.focus(); } }, 'Novo jogo')),
         h('input', { class: 'input', type: 'search', placeholder: 'Filtrar por nome', 'aria-label': 'Filtrar por nome', value: state.filter, oninput: (e) => { state.filter = e.target.value; renderList(); } }),
+        h('div', { class: 'filters' },
+          h('select', { class: 'select', 'aria-label': 'Filtrar por status', onchange: (e) => { state.statusFilter = e.target.value; renderList(); } },
+            h('option', { value: '', selected: !state.statusFilter }, 'Status: todos'),
+            Object.entries(STATUS).map(([v, label]) => h('option', { value: v, selected: state.statusFilter === v }, label))),
+          h('select', { class: 'select', 'aria-label': 'Ordenar a lista', onchange: (e) => { state.order = e.target.value; renderList(); } },
+            h('option', { value: 'alpha', selected: state.order === 'alpha' }, 'Ordem alfabética'),
+            h('option', { value: 'added', selected: state.order === 'added' }, 'Últimos adicionados'))),
         h('div', { class: 'list', id: 'list' }),
         h('button', { type: 'button', class: 'btn btn--quiet', id: 'sync', onclick: syncHours }, 'Sincronizar horas com a Steam')),
       h('section', { class: 'panel', id: 'editor', 'aria-label': 'Editor de jogo' }),
@@ -452,7 +465,13 @@ async function saveSettings(patch) {
 
 async function renderSocialsTab(body) {
   await loadSettings();
-  let draft = clone(state.settings.socials);
+  // Links da mesma rede ficam juntos, na ordem em que cada rede apareceu pela primeira vez.
+  const group = (items) => {
+    const order = [];
+    for (const it of items) if (!order.includes(it.network)) order.push(it.network);
+    return order.flatMap((n) => items.filter((it) => it.network === n));
+  };
+  let draft = group(clone(state.settings.socials));
   const list = h('div', { class: 'links' });
   const picker = h('select', { class: 'select', 'aria-label': 'Rede social a adicionar' },
     Object.entries(NETWORK_LABELS).map(([k, v]) => h('option', { value: k }, v)));
@@ -476,8 +495,9 @@ async function renderSocialsTab(body) {
   const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
     save.disabled = true;
     try {
+      draft = group(draft);
       await saveSettings({ socials: draft.map((d) => ({ network: d.network, url: d.url.trim(), label: (d.label || '').trim() })) });
-      draft = clone(state.settings.socials);
+      draft = group(clone(state.settings.socials));
       draw();
       toast('Redes sociais salvas. Aparecem no site em até 1 minuto.');
     } catch (err) {
@@ -491,7 +511,14 @@ async function renderSocialsTab(body) {
     h('section', { class: 'panel' },
       h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Redes sociais'), h('span', { class: 'sub' }, 'Você pode ter vários links da mesma rede, como dois canais do YouTube.'))),
       h('div', { class: 'row row--add' }, picker,
-        h('button', { type: 'button', class: 'btn btn--quiet', onclick: () => { draft.push({ network: picker.value, url: '', label: '' }); draw(); list.querySelector('.link:last-child input')?.focus(); } }, 'Adicionar')),
+        h('button', { type: 'button', class: 'btn btn--quiet', onclick: () => {
+          // Entra logo depois do último link da mesma rede (ou no fim, se for uma rede nova).
+          const at = draft.map((d) => d.network).lastIndexOf(picker.value);
+          const idx = at < 0 ? draft.length : at + 1;
+          draft.splice(idx, 0, { network: picker.value, url: '', label: '' });
+          draw();
+          list.querySelectorAll('.link')[idx]?.querySelector('input')?.focus();
+        } }, 'Adicionar')),
       list,
       h('div', { class: 'actions' }, h('span', { class: 'hint' }, 'Links vazios não são salvos nem mostrados no site.'), save)),
   );
