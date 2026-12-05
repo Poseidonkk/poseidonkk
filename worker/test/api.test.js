@@ -224,7 +224,7 @@ test('integração Steam: busca, detalhes e sincronização (Steam simulada)', a
     return new Response('', { status: 404 });
   };
   try {
-    const withSteam = { ...env, STEAM_API_KEY: 'k', STEAM_ID: '7656119800000000' };
+    const withSteam = { ...env, STEAM_API_KEY: 'k', STEAM_ID: '76561198000000000' };
     const callS = (p, o = {}) => worker.fetch(new Request(ORIGIN + p, { method: o.method || 'GET', headers: { Cookie: cookie, Origin: ORIGIN } }), withSteam, { waitUntil() {} });
 
     const search = await (await callS('/api/steam/search?q=teste')).json();
@@ -340,4 +340,113 @@ test('link de compartilhamento mostra o jogo e redireciona para o site', async (
   assert.equal(missing.status, 302);
   assert.equal(missing.headers.get('location'), 'https://dono.github.io/biblioteca/');
   delete env.SITE_URL;
+});
+
+// ---------- Conta Steam vinculada pelo painel ----------
+import { parseProfile, verifyOpenId, openIdUrl } from '../src/lib/steam-link.js';
+
+test('parseProfile entende SteamID, links e nomes de perfil', () => {
+  assert.deepEqual(parseProfile('76561198000000000'), { id: '76561198000000000' });
+  assert.deepEqual(parseProfile('https://steamcommunity.com/profiles/76561198000000000/'), { id: '76561198000000000' });
+  assert.deepEqual(parseProfile('https://steamcommunity.com/id/meu_nome/'), { vanity: 'meu_nome' });
+  assert.deepEqual(parseProfile('steamcommunity.com/id/abc'), { vanity: 'abc' });
+  assert.deepEqual(parseProfile('meu_nome'), { vanity: 'meu_nome' });
+  assert.equal(parseProfile('   '), null);
+  assert.ok(parseProfile('https://exemplo.com/id/abc').error);
+  assert.ok(parseProfile('https://steamcommunity.com/profiles/123').error);
+});
+
+test('vincular conta Steam pelo painel: salva, é usada na sincronização e desvincula', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const u = String(input?.url ?? input);
+    if (u.includes('ResolveVanityURL')) return Response.json({ response: { success: 1, steamid: '76561198000000001' } });
+    if (u.includes('GetPlayerSummaries')) return Response.json({ response: { players: [{ personaname: 'Dono', communityvisibilitystate: 3 }] } });
+    if (u.includes('GetOwnedGames')) {
+      assert.ok(u.includes('steamid=76561198000000001'), 'usa o ID salvo no painel');
+      return Response.json({ response: { games: [] } });
+    }
+    return new Response('', { status: 404 });
+  };
+  try {
+    const e = { ...env, STEAM_API_KEY: 'k', STEAM_ID: '76561198999999999' };
+    const callS = (p, o = {}) => worker.fetch(new Request(ORIGIN + p, { method: o.method || 'GET', body: o.body ? JSON.stringify(o.body) : undefined, headers: { Cookie: cookie, Origin: ORIGIN, 'content-type': 'application/json' } }), e, { waitUntil() {} });
+
+    assert.equal((await callS('/api/admin/steam')).status, 200);
+    assert.equal((await (await callS('/api/admin/steam')).json()).source, 'config'); // sem vínculo: usa o arquivo
+
+    const linked = await (await callS('/api/admin/steam', { method: 'PUT', body: { profile: 'https://steamcommunity.com/id/dono' } })).json();
+    assert.equal(linked.steamId, '76561198000000001');
+    assert.equal(linked.source, 'panel');
+    assert.equal(linked.name, 'Dono');
+    assert.equal(linked.visible, true);
+    assert.equal(linked.hasKey, true);
+    assert.equal((await callS('/api/steam/sync-hours', { method: 'POST' })).status, 200);
+
+    const bad = await callS('/api/admin/steam', { method: 'PUT', body: { profile: 'https://exemplo.com/x' } });
+    assert.equal(bad.status, 400);
+    assert.equal((await (await callS('/api/admin/steam')).json()).steamId, '76561198000000001'); // erro não apaga
+
+    const off = await (await callS('/api/admin/steam', { method: 'PUT', body: { profile: '' } })).json();
+    assert.equal(off.source, 'config'); // voltou ao arquivo
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('rotas de Steam exigem login e mesma origem', async () => {
+  assert.equal((await call('/api/admin/steam')).status, 401);
+  assert.equal((await call('/api/admin/steam', { method: 'PUT', body: { profile: 'x' }, auth: true, sameOrigin: false })).status, 403);
+});
+
+test('Entrar com a Steam: confirma com a Steam e recusa respostas falsas', async () => {
+  const realFetch = globalThis.fetch;
+  let valid = true;
+  globalThis.fetch = async (input, init = {}) => {
+    const u = String(input?.url ?? input);
+    if (u.startsWith('https://steamcommunity.com/openid/login') && init.method === 'POST') {
+      assert.ok(String(init.body).includes('openid.mode=check_authentication'));
+      return new Response(`ns:http://specs.openid.net/auth/2.0\nis_valid:${valid}\n`);
+    }
+    return new Response('', { status: 404 });
+  };
+  try {
+    const state = 'abc123';
+    const mk = (over = {}) => {
+      const u = new URL(`${ORIGIN}/api/admin/steam/callback?state=${state}`);
+      const p = {
+        'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'id_res',
+        'openid.op_endpoint': 'https://steamcommunity.com/openid/login',
+        'openid.claimed_id': 'https://steamcommunity.com/openid/id/76561198000000002',
+        'openid.return_to': `${ORIGIN}/api/admin/steam/callback?state=${state}`, ...over,
+      };
+      for (const [k, v] of Object.entries(p)) u.searchParams.set(k, v);
+      return u;
+    };
+    assert.equal(await verifyOpenId(mk(), state), '76561198000000002');
+    assert.equal(await verifyOpenId(mk({ 'openid.claimed_id': 'https://evil.com/id/76561198000000002' }), state), null);
+    assert.equal(await verifyOpenId(mk({ 'openid.return_to': 'https://evil.com/x' }), state), null);
+    assert.equal(await verifyOpenId(mk(), 'outro-estado'), null);
+    valid = false;
+    assert.equal(await verifyOpenId(mk(), state), null);
+    valid = true;
+
+    // rota completa
+    const login = await call('/api/admin/steam/login', { auth: true });
+    assert.equal(login.status, 302);
+    assert.ok(login.headers.get('location').startsWith('https://steamcommunity.com/openid/login?'));
+    assert.match(login.headers.get('set-cookie'), /pk_steam_state=/);
+    assert.ok(openIdUrl(ORIGIN, state).includes('identifier_select'));
+
+    const u = mk();
+    const ok = await call(u.pathname + u.search, { auth: true, headers: { Cookie: `${cookie}; pk_steam_state=${state}` } });
+    assert.equal(ok.status, 302);
+    assert.match(ok.headers.get('location'), /steam=ok/);
+    assert.equal((await (await call('/api/admin/steam', { auth: true })).json()).steamId, '76561198000000002');
+
+    const wrongState = await call(u.pathname + u.search, { auth: true, headers: { Cookie: `${cookie}; pk_steam_state=outro` } });
+    assert.match(wrongState.headers.get('location'), /steam=erro/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

@@ -1,8 +1,9 @@
 // Poseidonkk API — Cloudflare Worker.
 // Rotas públicas: leitura da biblioteca. Rotas administrativas: exigem sessão + mesma origem.
 
-import { HttpError, json, error, readJson, publicCors, isSameOrigin } from './lib/http.js';
-import { getSession, requireAdmin, startLogin, finishLogin, logoutCookie } from './lib/auth.js';
+import { HttpError, json, error, readJson, publicCors, isSameOrigin, redirect } from './lib/http.js';
+import { getSession, requireAdmin, startLogin, finishLogin, logoutCookie, cookie as setCookie, parseCookies } from './lib/auth.js';
+import { steamStatus, linkProfile, linkById, openIdUrl, verifyOpenId } from './lib/steam-link.js';
 import { validateGame, listGames, getGame, createGame, updateGame, deleteGame } from './lib/games.js';
 import { searchGames, getApp, syncHours } from './lib/steam.js';
 import { validateSettings, getSettings, saveSettings, recordHit, getVisits, isSiteOrigin, sharePage } from './lib/site.js';
@@ -96,6 +97,26 @@ async function route(request, env) {
     return json(await getSettings(env.DB));
   }
   if (pathname === '/api/admin/visits' && method === 'GET') return json(await getVisits(env.DB), 200, { 'cache-control': 'no-store' });
+
+  // Conta Steam: vincular pelo link do perfil ou por "Entrar com a Steam" (OpenID).
+  if (pathname === '/api/admin/steam' && method === 'GET') return json(await steamStatus(env), 200, { 'cache-control': 'no-store' });
+  if (pathname === '/api/admin/steam' && method === 'PUT') {
+    const body = await readJson(request);
+    return json(await linkProfile(env, body.profile));
+  }
+  if (pathname === '/api/admin/steam/login' && method === 'GET') {
+    const state = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return redirect(openIdUrl(url.origin, state), [setCookie('pk_steam_state', state, 600)]);
+  }
+  if (pathname === '/api/admin/steam/callback' && method === 'GET') {
+    const state = parseCookies(request).pk_steam_state;
+    const clear = setCookie('pk_steam_state', '', 0);
+    if (!state || url.searchParams.get('state') !== state) return redirect('/admin/?steam=erro', [clear]);
+    const id = await verifyOpenId(url, state);
+    if (!id) return redirect('/admin/?steam=erro', [clear]);
+    await linkById(env, id);
+    return redirect('/admin/?steam=ok', [clear]);
+  }
 
   if (pathname === '/api/steam/search' && method === 'GET') {
     return json(await searchGames(url.searchParams.get('q')), 200, { 'cache-control': 'no-store' });

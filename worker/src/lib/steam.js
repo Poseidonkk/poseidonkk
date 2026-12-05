@@ -4,6 +4,7 @@
 // podem mudar. Por isso tudo aqui é tolerante a falhas e o painel permite edição manual.
 
 import { HttpError } from './http.js';
+import { getLinkedSteam } from './steam-link.js';
 
 const UA = { 'user-agent': 'Poseidonkk/1.0 (biblioteca pessoal)' };
 const cached = (ttl) => ({ headers: UA, cf: { cacheTtl: ttl, cacheEverything: true } });
@@ -45,10 +46,10 @@ export function parseSteamDate(text) {
   return null;
 }
 
-async function ownedMinutes(env) {
-  if (!env.STEAM_API_KEY || !env.STEAM_ID) return null;
+async function ownedMinutes(env, steamId) {
+  if (!env.STEAM_API_KEY || !steamId) return null;
   const params = new URLSearchParams({
-    key: env.STEAM_API_KEY, steamid: env.STEAM_ID, include_played_free_games: '1', format: 'json',
+    key: env.STEAM_API_KEY, steamid: steamId, include_played_free_games: '1', format: 'json',
   });
   const res = await fetch(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?${params}`, { headers: UA }).catch(() => null);
   if (!res || !res.ok) return null;
@@ -75,7 +76,7 @@ export async function getApp(env, appid) {
   const hasCover = await fetch(coverUrl, { method: 'HEAD', headers: UA, cf: { cacheTtl: 86400, cacheEverything: true } })
     .then((r) => r.ok).catch(() => false);
 
-  const owned = await ownedMinutes(env);
+  const owned = await ownedMinutes(env, (await getLinkedSteam(env)).id);
   const minutes = owned?.get(Number(appid));
 
   return {
@@ -96,10 +97,11 @@ export async function getApp(env, appid) {
 
 // Atualiza as horas dos jogos marcados com hours_source = 'steam'.
 export async function syncHours(env) {
-  if (!env.STEAM_API_KEY || !env.STEAM_ID) {
+  const { id: steamId } = await getLinkedSteam(env);
+  if (!env.STEAM_API_KEY || !steamId) {
     return { configured: false, checked: 0, updated: 0 };
   }
-  const owned = await ownedMinutes(env);
+  const owned = await ownedMinutes(env, steamId);
   if (!owned) {
     throw new HttpError(502, 'Não consegui ler sua conta Steam. Confira a chave e se "Detalhes do jogo" está Público.');
   }

@@ -45,7 +45,7 @@ export function adminLogins(env) {
     .filter(Boolean);
 }
 
-function parseCookies(request) {
+export function parseCookies(request) {
   const out = {};
   for (const part of (request.headers.get('Cookie') || '').split(';')) {
     const i = part.indexOf('=');
@@ -54,7 +54,7 @@ function parseCookies(request) {
   return out;
 }
 
-const cookie = (name, value, maxAge) =>
+export const cookie = (name, value, maxAge) =>
   `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 
 export async function getSession(request, env) {

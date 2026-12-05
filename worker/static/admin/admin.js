@@ -390,6 +390,7 @@ const TABS = [
   ['games', 'Jogos'],
   ['socials', 'Redes sociais'],
   ['features', 'Recursos'],
+  ['steam', 'Steam'],
   ['visits', 'Visitas'],
 ];
 
@@ -409,6 +410,7 @@ async function showTab(id) {
     if (id === 'games') await renderGamesTab(body);
     else if (id === 'socials') await renderSocialsTab(body);
     else if (id === 'features') await renderFeaturesTab(body);
+    else if (id === 'steam') await renderSteamTab(body);
     else await renderVisitsTab(body);
   } catch (err) {
     body.replaceChildren(h('p', { class: 'form-error' }, err.message));
@@ -556,6 +558,54 @@ async function renderFeaturesTab(body) {
   );
 }
 
+// ---------- conta Steam ----------
+async function renderSteamTab(body) {
+  const st = await api('/api/admin/steam');
+  const input = h('input', { class: 'input', type: 'text', placeholder: 'https://steamcommunity.com/id/seu-nome', 'aria-label': 'Link do seu perfil da Steam', autocomplete: 'off', spellcheck: 'false' });
+  const msg = h('p', { class: 'hint', role: 'status' });
+
+  const send = async (profile, okText) => {
+    msg.textContent = '';
+    try {
+      state.steam = await api('/api/admin/steam', { method: 'PUT', body: { profile } });
+      toast(okText);
+      await renderSteamTab(body);
+    } catch (err) {
+      msg.textContent = err.message;
+      toast(err.message, true);
+    }
+  };
+
+  const linked = st.steamId
+    ? h('div', { class: 'steam' },
+        st.avatar && h('img', { class: 'steam__avatar', src: st.avatar, alt: '', referrerpolicy: 'no-referrer' }),
+        h('div', null,
+          h('b', null, st.name || 'Conta vinculada'),
+          h('span', { class: 'sub' }, `SteamID ${st.steamId} · ${st.source === 'panel' ? 'vinculada pelo painel' : 'vem do arquivo de configuração (STEAM_ID)'}`)))
+    : h('p', { class: 'empty' }, 'Nenhuma conta vinculada ainda.');
+
+  const notes = [
+    !st.hasKey && 'A chave da Steam (STEAM_API_KEY) não está configurada no Worker. Sem ela, a sincronização de horas não funciona e só dá para vincular com o link que tem o número do perfil.',
+    st.steamId && st.hasKey && st.visible === false && 'O perfil aparece como privado para a Steam. A Steam só libera a biblioteca e as horas se o perfil estiver público e "Detalhes dos jogos" estiver público (em Steam › Privacidade).',
+    st.steamId && st.hasKey && st.visible === true && 'Perfil público: a sincronização de horas deve funcionar. Confira também se "Detalhes dos jogos" está público.',
+  ].filter(Boolean);
+
+  body.replaceChildren(
+    h('section', { class: 'panel' },
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Conta Steam'), h('span', { class: 'sub' }, 'Usada para sincronizar as horas jogadas. Não precisa mais editar o STEAM_ID no arquivo de configuração.'))),
+      linked,
+      notes.map((n) => h('p', { class: 'notice' }, n)),
+      h('div', { class: 'row' }, input,
+        h('button', { type: 'button', class: 'btn', onclick: () => send(input.value, 'Conta Steam vinculada.') }, 'Vincular')),
+      msg,
+      h('div', { class: 'actions' },
+        h('span', { class: 'hint' }, 'Cole o link do perfil, o nome do perfil ou o SteamID. "Entrar com a Steam" só confirma que a conta é sua e pega o ID; não dá acesso a dados privados.'),
+        h('div', { class: 'row' },
+          h('a', { class: 'btn btn--quiet', href: '/api/admin/steam/login' }, 'Entrar com a Steam'),
+          st.source === 'panel' && h('button', { type: 'button', class: 'btn btn--quiet btn--ghost-danger', onclick: () => send('', 'Conta desvinculada.') }, 'Desvincular')))),
+  );
+}
+
 async function renderVisitsTab(body) {
   const v = await api('/api/admin/visits');
   const max = Math.max(1, ...v.series.map((d) => d.views));
@@ -591,8 +641,12 @@ async function start() {
     const me = await fetch('/api/auth/me', { credentials: 'same-origin' }).then((r) => r.json());
     if (me.authenticated) {
       state.user = me.login;
+      const steamResult = new URLSearchParams(location.search).get('steam');
       history.replaceState(null, '', location.pathname);
+      if (steamResult) state.tab = 'steam';
       await renderDashboard();
+      if (steamResult === 'ok') toast('Conta Steam vinculada.');
+      if (steamResult === 'erro') toast('Não consegui confirmar a conta na Steam. Tente de novo.', true);
     } else {
       renderLogin();
     }
