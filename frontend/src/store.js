@@ -11,7 +11,7 @@ export const state = {
   year: '', // ano de conclusão (vem das estatísticas)
   decade: '', // década de lançamento
   band: '', // faixa de nota
-  features: { commentPreview: true, accentPicker: true },
+  features: { commentPreview: true, accentPicker: true, requirements: true },
   socials: [],
 };
 

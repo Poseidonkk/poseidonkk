@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS games (
   hours_source  TEXT    NOT NULL DEFAULT 'manual' CHECK (hours_source IN ('manual','steam')),
   started_at    TEXT,                 -- AAAA-MM-DD (opcional)
   finished_at   TEXT,                 -- AAAA-MM-DD (opcional)
+  requirements  TEXT,                 -- requisitos de sistema em JSON {min:[{l,v}], rec:[{l,v}]}
   created_at    TEXT    NOT NULL DEFAULT (datetime('now')),
   updated_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );

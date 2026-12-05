@@ -48,6 +48,12 @@ export function initScrollEffects() {
   const onScroll = () => {
     bar.classList.toggle('is-scrolled', window.scrollY > 12);
     if (window.scrollY < 240) links.forEach((l) => l.removeAttribute('aria-current')); // no topo, nenhuma seção marcada
+    // No fim da página o bloco de redes (no rodapé) nunca chega ao meio da tela: marca "Redes" ali.
+    const redes = links.get('socials');
+    if (redes && !redes.hidden && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 6) {
+      links.forEach((l) => l.removeAttribute('aria-current'));
+      redes.setAttribute('aria-current', 'true');
+    }
   };
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();

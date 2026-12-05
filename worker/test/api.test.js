@@ -265,7 +265,7 @@ test('configurações públicas começam com o padrão', async () => {
   assert.equal(res.status, 200);
   const s = await res.json();
   assert.deepEqual(s.socials, []);
-  assert.deepEqual(s.features, { commentPreview: true, accentPicker: true });
+  assert.deepEqual(s.features, { commentPreview: true, accentPicker: true, requirements: true });
   assert.equal(res.headers.get('access-control-allow-origin'), 'https://dono.github.io');
 });
 
@@ -281,7 +281,7 @@ test('redes sociais: várias da mesma rede, e só endereços válidos', async ()
       { network: 'youtube', url: 'https://youtube.com/@canal2', label: 'Canal de cortes' },
       { network: 'instagram', url: 'https://instagram.com/eu' },
     ],
-    features: { commentPreview: false, accentPicker: true },
+    features: { commentPreview: false, accentPicker: true, requirements: true },
   };
   let res = await call('/api/admin/settings', { method: 'PUT', body: good, auth: true });
   assert.equal(res.status, 200);
@@ -449,4 +449,77 @@ test('Entrar com a Steam: confirma com a Steam e recusa respostas falsas', async
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+// ---------- Requisitos de sistema ----------
+import { parseRequirements } from '../src/lib/steam.js';
+
+const PC = {
+  minimum: '<strong>Mínimos:</strong><br><ul class="bb_ul"><li><strong>Sistema operacional:</strong> Windows 10 64-bit<br></li><li><strong>Memória:</strong> 8 GB de RAM<br></li><li><strong>Observações adicionais:</strong> SSD &amp; DirectX 12</li></ul>',
+  recommended: '<strong>Recomendados:</strong><br><ul class="bb_ul"><li><strong>Placa de vídeo:</strong> RTX 2060<br></li></ul>',
+};
+
+test('requisitos: lê a lista HTML da Steam', () => {
+  const r = parseRequirements(PC);
+  assert.deepEqual(r.min, [
+    { l: 'Sistema operacional', v: 'Windows 10 64-bit' },
+    { l: 'Memória', v: '8 GB de RAM' },
+    { l: 'Observações adicionais', v: 'SSD & DirectX 12' },
+  ]);
+  assert.deepEqual(r.rec, [{ l: 'Placa de vídeo', v: 'RTX 2060' }]);
+  assert.deepEqual(parseRequirements([]), { min: [], rec: [] });
+  assert.deepEqual(parseRequirements(null), { min: [], rec: [] });
+});
+
+test('requisitos: salvar, ler, não apagar num PUT sem o campo e validar formato', async () => {
+  const reqs = { min: [{ l: 'RAM', v: '8 GB' }], rec: [{ l: 'RAM', v: '16 GB' }] };
+  const created = await (await call('/api/games', { method: 'POST', auth: true, body: game({ steam_app_id: 7001, name: 'Req', requirements: reqs }) })).json();
+  assert.deepEqual(created.requirements, reqs);
+  // PUT sem "requirements" mantém o que existe
+  const kept = await (await call(`/api/games/${created.id}`, { method: 'PUT', auth: true, body: game({ steam_app_id: 7001, name: 'Req 2' }) })).json();
+  assert.equal(kept.name, 'Req 2');
+  assert.deepEqual(kept.requirements, reqs);
+  // PUT com null apaga
+  const cleared = await (await call(`/api/games/${created.id}`, { method: 'PUT', auth: true, body: game({ steam_app_id: 7001, name: 'Req 2', requirements: null }) })).json();
+  assert.equal(cleared.requirements, null);
+  const bad = await call(`/api/games/${created.id}`, { method: 'PUT', auth: true, body: game({ steam_app_id: 7001, name: 'x', requirements: 'texto' }) });
+  assert.equal(bad.status, 400);
+  const pub = await (await call('/api/games')).json();
+  assert.ok(pub.every((g) => 'requirements' in g));
+});
+
+test('requisitos: coluna é criada sozinha em banco antigo e a busca em lote funciona', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const u = String(input?.url ?? input);
+    if (u.includes('appdetails')) {
+      const id = new URL(u).searchParams.get('appids');
+      return Response.json({ [id]: { success: true, data: { pc_requirements: id === '8002' ? [] : PC } } });
+    }
+    return new Response('', { status: 404 });
+  };
+  try {
+    await env.DB.prepare('INSERT INTO games (name, steam_app_id, status) VALUES (?, ?, ?), (?, ?, ?)').bind('S1', 8001, 'backlog', 'S2', 8002, 'backlog').run();
+    const res = await call('/api/steam/sync-requirements', { method: 'POST', auth: true });
+    assert.equal(res.status, 200);
+    const out = await res.json();
+    assert.equal(out.remaining, 0);
+    assert.ok(out.found >= 1);
+    const list = await (await call('/api/games')).json();
+    assert.equal(list.find((g) => g.steam_app_id === 8001).requirements.min.length, 3);
+    assert.deepEqual(list.find((g) => g.steam_app_id === 8002).requirements, { min: [], rec: [] }); // sem requisitos: marcado, não tenta de novo
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('banco antigo sem a coluna requirements: ela é criada na primeira leitura', async () => {
+  const old = makeD1();
+  await old.prepare('ALTER TABLE games DROP COLUMN requirements').run();
+  await old.prepare("INSERT INTO games (name, status) VALUES ('Velho', 'backlog')").run();
+  const { listGames } = await import('../src/lib/games.js');
+  const list = await listGames(old);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].requirements, null);
+  assert.equal((await old.prepare('PRAGMA table_info(games)').all()).results.some((c) => c.name === 'requirements'), true);
 });

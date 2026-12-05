@@ -12,7 +12,7 @@ export const NETWORKS = [
 
 export const DEFAULT_SETTINGS = {
   socials: [],
-  features: { commentPreview: true, accentPicker: true },
+  features: { commentPreview: true, accentPicker: true, requirements: true },
 };
 
 const MAX_SOCIALS = 40;

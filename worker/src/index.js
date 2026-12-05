@@ -5,7 +5,7 @@ import { HttpError, json, error, readJson, publicCors, isSameOrigin, redirect } 
 import { getSession, requireAdmin, startLogin, finishLogin, logoutCookie, cookie as setCookie, parseCookies } from './lib/auth.js';
 import { steamStatus, linkProfile, linkById, openIdUrl, verifyOpenId } from './lib/steam-link.js';
 import { validateGame, listGames, getGame, createGame, updateGame, deleteGame } from './lib/games.js';
-import { searchGames, getApp, syncHours } from './lib/steam.js';
+import { searchGames, getApp, syncHours, syncRequirements } from './lib/steam.js';
 import { validateSettings, getSettings, saveSettings, recordHit, getVisits, isSiteOrigin, sharePage } from './lib/site.js';
 
 export default {
@@ -22,6 +22,7 @@ export default {
   // Roda todo dia (veja [triggers] no wrangler.toml).
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(syncHours(env).catch((e) => console.error('sync de horas falhou:', e.message)));
+    ctx.waitUntil(syncRequirements(env).catch((e) => console.error('sync de requisitos falhou:', e.message)));
   },
 };
 
@@ -124,6 +125,7 @@ async function route(request, env) {
   m = pathname.match(/^\/api\/steam\/app\/(\d+)$/);
   if (m && method === 'GET') return json(await getApp(env, m[1]), 200, { 'cache-control': 'no-store' });
   if (pathname === '/api/steam/sync-hours' && method === 'POST') return json(await syncHours(env));
+  if (pathname === '/api/steam/sync-requirements' && method === 'POST') return json(await syncRequirements(env));
 
   if (pathname === '/api/games' && method === 'POST') {
     const { errors, value } = validateGame(await readJson(request));

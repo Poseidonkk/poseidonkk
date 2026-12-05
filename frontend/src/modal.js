@@ -69,6 +69,32 @@ function navButton(dir) {
   }, icon(dir < 0 ? 'chev-l' : 'chev-r', 20));
 }
 
+// Requisitos de sistema (PC): duas colunas, mínimos e recomendados. Some se o recurso estiver desligado no admin
+// ou se a Steam não publicou requisitos para o jogo.
+function requirementsBlock(g) {
+  const r = g.requirements;
+  if (state.features?.requirements === false || !r) return null;
+  const sides = [['Mínimos', r.min], ['Recomendados', r.rec]].filter(([, items]) => Array.isArray(items) && items.length);
+  if (!sides.length) return null;
+  return h(
+    'section',
+    { class: 'modal__reqs', 'aria-label': 'Requisitos de sistema' },
+    h('h3', null, 'Requisitos de sistema'),
+    h(
+      'div',
+      { class: `reqs reqs--${sides.length}` },
+      sides.map(([title, items]) =>
+        h(
+          'div',
+          { class: 'reqs__col' },
+          h('h4', null, title),
+          h('dl', null, items.map((it) => [it.l && h('dt', null, it.l), h('dd', null, it.v)])),
+        ),
+      ),
+    ),
+  );
+}
+
 function buildContent(g) {
   const { list, i } = siblings();
   const many = list.length > 1;
@@ -127,6 +153,7 @@ function buildContent(g) {
         g.genres.length > 0 && h('div', { class: 'modal__tags' }, g.genres.map((name) => h('span', { class: 'pill' }, name))),
         g.comment && h('div', { class: 'modal__comment' }, h('h3', null, 'Meu comentário'), h('p', null, g.comment)),
         g.description && h('p', { class: 'modal__desc' }, g.description),
+        requirementsBlock(g),
         tiles.length > 0 && h('div', { class: 'modal__stats' }, tiles.map(([label, value]) => h('div', { class: 'tile' }, h('span', null, label), h('b', null, value)))),
       ),
     ),

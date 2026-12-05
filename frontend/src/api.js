@@ -44,7 +44,7 @@ export const API_URL = apiUrl;
 // Configurações do painel admin (redes sociais e funções ligadas/desligadas).
 // Se falhar, o site segue com os padrões: tudo ligado e nenhuma rede social.
 export async function loadSettings() {
-  const fallback = { features: { commentPreview: true, accentPicker: true }, socials: [] };
+  const fallback = { features: { commentPreview: true, accentPicker: true, requirements: true }, socials: [] };
   if (!apiUrl) return fallback;
   try {
     const s = await getJson(`${apiUrl}/api/settings`, 4000);

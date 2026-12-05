@@ -7,8 +7,41 @@ const FIELDS = [
   'steam_app_id', 'name', 'developer', 'publisher', 'description',
   'cover_image', 'header_image', 'steam_url', 'release_date',
   'rating', 'comment', 'status', 'is_favorite', 'is_featured', 'completed_100',
-  'hours_played', 'hours_source', 'started_at', 'finished_at',
+  'hours_played', 'hours_source', 'started_at', 'finished_at', 'requirements',
 ];
+
+// Coluna criada sozinha na primeira vez (bancos antigos não têm): evita rodar migração à mão.
+const columnsReady = new WeakMap();
+export function ensureGameColumns(db) {
+  if (!columnsReady.has(db)) {
+    columnsReady.set(db, (async () => {
+      const { results } = await db.prepare('PRAGMA table_info(games)').all();
+      if (!results.some((c) => c.name === 'requirements')) await db.prepare('ALTER TABLE games ADD COLUMN requirements TEXT').run();
+    })().catch((e) => { columnsReady.delete(db); throw e; }));
+  }
+  return columnsReady.get(db);
+}
+
+// Requisitos: { min: [{l, v}], rec: [{l, v}] }. Guardado como texto JSON.
+function cleanRequirements(v) {
+  if (v == null) return { ok: true, value: null };
+  if (typeof v !== 'object' || Array.isArray(v)) return { ok: false };
+  const side = (arr) => {
+    if (arr == null) return [];
+    if (!Array.isArray(arr)) return null;
+    const out = [];
+    for (const it of arr.slice(0, 12)) {
+      const l = String(it?.l ?? '').trim().slice(0, 60);
+      const val = String(it?.v ?? '').trim().slice(0, 300);
+      if (val) out.push({ l, v: val });
+    }
+    return out;
+  };
+  const min = side(v.min);
+  const rec = side(v.rec);
+  if (!min || !rec) return { ok: false };
+  return { ok: true, value: JSON.stringify({ min, rec }) };
+}
 
 function isoDate(v) {
   if (v == null || v === '') return { ok: true, value: null };
@@ -114,13 +147,23 @@ export function validateGame(b) {
   }
   out.genres = genres;
 
+  // Só mexe nos requisitos se vierem no corpo (assim um PUT antigo não apaga o que já existe).
+  if ('requirements' in b) {
+    const r = cleanRequirements(b.requirements);
+    if (r.ok) out.requirements = r.value;
+    else errors.push('Requisitos em formato inválido.');
+  }
+
   return { errors, value: out };
 }
 
 function toGame(row) {
-  const { genres_raw, ...g } = row;
+  const { genres_raw, requirements, ...g } = row;
+  let reqs = null;
+  try { reqs = requirements ? JSON.parse(requirements) : null; } catch { /* texto corrompido */ }
   return {
     ...g,
+    requirements: reqs,
     is_favorite: !!g.is_favorite,
     is_featured: !!g.is_featured,
     completed_100: !!g.completed_100,
@@ -135,11 +178,13 @@ const SELECT = `
   LEFT JOIN genres ge ON ge.id = gg.genre_id`;
 
 export async function listGames(db) {
+  await ensureGameColumns(db);
   const { results } = await db.prepare(`${SELECT} GROUP BY g.id ORDER BY g.created_at DESC, g.id DESC`).all();
   return results.map(toGame);
 }
 
 export async function getGame(db, id) {
+  await ensureGameColumns(db);
   const row = await db.prepare(`${SELECT} WHERE g.id = ? GROUP BY g.id`).bind(id).first();
   return row && row.id != null ? toGame(row) : null;
 }
@@ -155,6 +200,7 @@ function genreStatements(db, id, genres) {
 }
 
 export async function createGame(db, v) {
+  await ensureGameColumns(db);
   const insert = db
     .prepare(`INSERT INTO games (${FIELDS.join(', ')}) VALUES (${FIELDS.map(() => '?').join(', ')}) RETURNING id`)
     .bind(...FIELDS.map((f) => v[f] ?? null));
@@ -166,9 +212,11 @@ export async function createGame(db, v) {
 }
 
 export async function updateGame(db, id, v) {
+  await ensureGameColumns(db);
+  const fields = FIELDS.filter((f) => !(f === 'requirements' && v.requirements === undefined));
   const update = db
-    .prepare(`UPDATE games SET ${FIELDS.map((f) => `${f} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`)
-    .bind(...FIELDS.map((f) => v[f] ?? null), id);
+    .prepare(`UPDATE games SET ${fields.map((f) => `${f} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`)
+    .bind(...fields.map((f) => v[f] ?? null), id);
   const batch = v.is_featured
     ? [db.prepare('UPDATE games SET is_featured = 0 WHERE is_featured = 1 AND id != ?').bind(id), update]
     : [update];

@@ -5,6 +5,7 @@
 
 import { HttpError } from './http.js';
 import { getLinkedSteam } from './steam-link.js';
+import { ensureGameColumns } from './games.js';
 
 const UA = { 'user-agent': 'Poseidonkk/1.0 (biblioteca pessoal)' };
 const cached = (ttl) => ({ headers: UA, cf: { cacheTtl: ttl, cacheEverything: true } });
@@ -29,6 +30,26 @@ const decodeEntities = (s) =>
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
 
 export const stripHtml = (s) => decodeEntities(String(s || '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+
+// Requisitos de sistema (PC) do appdetails: vêm como HTML ("<li><strong>Memória:</strong> 8 GB</li>").
+function parseReqBlock(html) {
+  if (typeof html !== 'string' || !html.trim()) return [];
+  const out = [];
+  const parts = html.split(/<li[^>]*>/i).slice(1);
+  for (const part of parts) {
+    const m = part.match(/^\s*<strong>([\s\S]*?)<\/strong>\s*([\s\S]*)$/i);
+    const l = m ? stripHtml(m[1]).replace(/[\s:*]+$/g, '').slice(0, 60) : '';
+    const v = stripHtml(m ? m[2] : part).slice(0, 300);
+    if (v) out.push({ l, v });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+export function parseRequirements(pc) {
+  if (!pc || typeof pc !== 'object' || Array.isArray(pc)) return { min: [], rec: [] };
+  return { min: parseReqBlock(pc.minimum), rec: parseReqBlock(pc.recommended) };
+}
 
 const MONTHS = {
   jan: 1, fev: 2, feb: 2, mar: 3, abr: 4, apr: 4, mai: 5, may: 5, jun: 6, jul: 7,
@@ -92,6 +113,7 @@ export async function getApp(env, appid) {
     genres: (d.genres || []).map((g) => g.description).filter(Boolean),
     hours_played: minutes != null ? toHours(minutes) : null,
     hours_source: minutes != null ? 'steam' : 'manual',
+    requirements: parseRequirements(d.pc_requirements),
   };
 }
 
@@ -119,4 +141,30 @@ export async function syncHours(env) {
   }
   for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
   return { configured: true, checked: results.length, updated: stmts.length };
+}
+
+// Busca os requisitos de sistema dos jogos que ainda não têm (em lotes, por causa do limite de chamadas do Worker).
+const REQ_BATCH = 20;
+export async function syncRequirements(env) {
+  await ensureGameColumns(env.DB);
+  const { results } = await env.DB
+    .prepare('SELECT id, steam_app_id FROM games WHERE steam_app_id IS NOT NULL AND requirements IS NULL ORDER BY id LIMIT ?')
+    .bind(REQ_BATCH).all();
+  const stmts = [];
+  let found = 0;
+  for (const g of results) {
+    let reqs = null;
+    const res = await fetch(`https://store.steampowered.com/api/appdetails?appids=${g.steam_app_id}&filters=pc_requirements&l=brazilian&cc=br`, cached(3600)).catch(() => null);
+    if (res && res.ok) {
+      const body = await res.json().catch(() => null);
+      const entry = body?.[g.steam_app_id];
+      if (entry?.success) reqs = parseRequirements(entry.data?.pc_requirements); // sem requisitos publicados = vazio (não tenta de novo)
+    }
+    if (!reqs) continue; // a Steam falhou agora: tenta de novo na próxima vez
+    if (reqs.min.length || reqs.rec.length) found++;
+    stmts.push(env.DB.prepare('UPDATE games SET requirements = ? WHERE id = ?').bind(JSON.stringify(reqs), g.id));
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+  const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM games WHERE steam_app_id IS NOT NULL AND requirements IS NULL').first();
+  return { checked: results.length, found, remaining: left?.n ?? 0 };
 }

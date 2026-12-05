@@ -196,6 +196,7 @@ function renderEditor(game) {
     q.release_date.value = d.release_date || '';
     q.description.value = d.description || '';
     q.genres.value = (d.genres || []).join(', ');
+    q.requirements = d.requirements || null; // vai junto ao salvar (não aparece no formulário)
     q.cover_image.value = d.cover_image || '';
     q.header_image.value = d.header_image || '';
     q.steam_url.value = d.steam_url || '';
@@ -292,6 +293,7 @@ function payload(q) {
     hours_played: num(q.hours_played), hours_source: q.hours_source.checked ? 'steam' : 'manual',
     started_at: q.started_at.value, finished_at: q.finished_at.value,
     genres: q.genres.value.split(',').map((s) => s.trim()).filter(Boolean),
+    ...(q.requirements ? { requirements: q.requirements } : {}), // sem importação nova, o servidor mantém os requisitos que já existem
   };
 }
 
@@ -467,13 +469,8 @@ async function saveSettings(patch) {
 
 async function renderSocialsTab(body) {
   await loadSettings();
-  // Links da mesma rede ficam juntos, na ordem em que cada rede apareceu pela primeira vez.
-  const group = (items) => {
-    const order = [];
-    for (const it of items) if (!order.includes(it.network)) order.push(it.network);
-    return order.flatMap((n) => items.filter((it) => it.network === n));
-  };
-  let draft = group(clone(state.settings.socials));
+  // A ordem da lista é a ordem dos ícones no site.
+  let draft = clone(state.settings.socials);
   const list = h('div', { class: 'links' });
   const picker = h('select', { class: 'select', 'aria-label': 'Rede social a adicionar' },
     Object.entries(NETWORK_LABELS).map(([k, v]) => h('option', { value: k }, v)));
@@ -485,21 +482,36 @@ async function renderSocialsTab(body) {
     }
     list.replaceChildren(
       ...draft.map((item, i) =>
-        h('div', { class: 'link' },
+        h('div', { class: 'link', draggable: 'false', 'data-i': String(i) },
+          h('div', { class: 'link__move' },
+            h('button', { type: 'button', class: 'move', 'aria-label': `Subir ${NETWORK_LABELS[item.network]}`, title: 'Subir', disabled: i === 0, onclick: () => move(i, i - 1) }, '↑'),
+            h('span', { class: 'link__pos', title: 'Arraste para reordenar', onpointerdown: (e) => { e.currentTarget.closest('.link').draggable = true; } }, String(i + 1)),
+            h('button', { type: 'button', class: 'move', 'aria-label': `Descer ${NETWORK_LABELS[item.network]}`, title: 'Descer', disabled: i === draft.length - 1, onclick: () => move(i, i + 1) }, '↓')),
           h('span', { class: 'link__net' }, NETWORK_LABELS[item.network] || item.network),
           h('input', { class: 'input', type: 'url', placeholder: 'https://…', 'aria-label': `Endereço (${NETWORK_LABELS[item.network]})`, value: item.url, oninput: (e) => { item.url = e.target.value; } }),
           h('input', { class: 'input', type: 'text', maxlength: 40, placeholder: 'Nome (opcional), ex.: Canal de cortes', 'aria-label': 'Nome do link', value: item.label || '', oninput: (e) => { item.label = e.target.value; } }),
           h('button', { type: 'button', class: 'btn btn--quiet btn--ghost-danger', 'aria-label': `Remover ${NETWORK_LABELS[item.network]}`, onclick: () => { draft.splice(i, 1); draw(); } }, 'Remover'))),
     );
   };
+  const move = (from, to) => {
+    if (to < 0 || to >= draft.length || from === to) return;
+    draft.splice(to, 0, draft.splice(from, 1)[0]);
+    draw();
+    list.querySelectorAll('.link')[to]?.querySelector(from < to ? '.move:last-child' : '.move:first-child')?.focus();
+  };
+  // Arrastar e soltar (mouse): pega pelo número à esquerda.
+  let dragFrom = -1;
+  list.addEventListener('dragstart', (e) => { dragFrom = Number(e.target.closest('.link')?.dataset.i ?? -1); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragFrom)); });
+  list.addEventListener('dragover', (e) => { if (dragFrom >= 0) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; list.querySelectorAll('.link').forEach((l) => l.classList.toggle('is-over', l === e.target.closest('.link'))); } });
+  list.addEventListener('drop', (e) => { e.preventDefault(); const to = Number(e.target.closest('.link')?.dataset.i ?? -1); const from = dragFrom; dragFrom = -1; if (to >= 0 && from >= 0) move(from, to); });
+  list.addEventListener('dragend', () => { dragFrom = -1; list.querySelectorAll('.link').forEach((l) => { l.draggable = false; l.classList.remove('is-over'); }); });
   draw();
 
   const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
     save.disabled = true;
     try {
-      draft = group(draft);
       await saveSettings({ socials: draft.map((d) => ({ network: d.network, url: d.url.trim(), label: (d.label || '').trim() })) });
-      draft = group(clone(state.settings.socials));
+      draft = clone(state.settings.socials);
       draw();
       toast('Redes sociais salvas. Aparecem no site em até 1 minuto.');
     } catch (err) {
@@ -511,7 +523,7 @@ async function renderSocialsTab(body) {
 
   body.replaceChildren(
     h('section', { class: 'panel' },
-      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Redes sociais'), h('span', { class: 'sub' }, 'Você pode ter vários links da mesma rede, como dois canais do YouTube.'))),
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Redes sociais'), h('span', { class: 'sub' }, 'Você pode ter vários links da mesma rede, como dois canais do YouTube. A ordem desta lista é a ordem dos ícones no site: use as setas ou arraste pelo número.'))),
       h('div', { class: 'row row--add' }, picker,
         h('button', { type: 'button', class: 'btn btn--quiet', onclick: () => {
           // Entra logo depois do último link da mesma rede (ou no fim, se for uma rede nova).
@@ -528,6 +540,7 @@ async function renderSocialsTab(body) {
 
 const FEATURE_INFO = [
   ['commentPreview', 'Prévia do comentário nos cards', 'Ao passar o mouse sobre um card, mostra um trecho do seu comentário sobre a capa (só no computador).'],
+  ['requirements', 'Requisitos de sistema nos jogos', 'Mostra, na janela do jogo, os requisitos mínimos e recomendados de PC (quando a Steam informa). Desligar só esconde; os dados continuam salvos.'],
   ['accentPicker', 'Seletor de cor de destaque', 'Mostra no topo do site o botão para o visitante escolher a cor de destaque do site (fica salvo só no navegador dele).'],
 ];
 
@@ -545,6 +558,24 @@ async function renderFeaturesTab(body) {
       save.disabled = false;
     }
   } }, 'Salvar recursos');
+
+  // Busca os requisitos dos jogos já cadastrados (em lotes de 20; clique de novo enquanto houver restantes).
+  const reqMsg = h('span', { class: 'hint', role: 'status' });
+  const reqBtn = h('button', { type: 'button', class: 'btn btn--quiet', onclick: async () => {
+    reqBtn.disabled = true;
+    reqMsg.textContent = 'Buscando na Steam…';
+    try {
+      const r = await api('/api/steam/sync-requirements', { method: 'POST' });
+      reqMsg.textContent = r.checked === 0
+        ? 'Todos os jogos com Steam App ID já foram verificados.'
+        : `${r.checked} verificados, ${r.found} com requisitos publicados.${r.remaining ? ` Faltam ${r.remaining}: clique de novo.` : ' Pronto.'}`;
+    } catch (err) {
+      reqMsg.textContent = err.message;
+    } finally {
+      reqBtn.disabled = false;
+    }
+  } }, 'Buscar requisitos dos jogos');
+
   body.replaceChildren(
     h('section', { class: 'panel' },
       h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Recursos do site'), h('span', { class: 'sub' }, 'Desligar esconde o recurso no site sem apagar nada. Dá para ligar de novo quando quiser.'))),
@@ -554,6 +585,7 @@ async function renderFeaturesTab(body) {
             h('input', { type: 'checkbox', checked: draft[key] !== false, onchange: (e) => { draft[key] = e.target.checked; } }),
             h('span', { class: 'switch__ui', 'aria-hidden': 'true' }),
             h('span', { class: 'switch__txt' }, h('b', null, title), h('span', null, text))))),
+      h('div', { class: 'row row--req' }, reqBtn, reqMsg),
       h('div', { class: 'actions' }, h('span', { class: 'hint' }), save)),
   );
 }

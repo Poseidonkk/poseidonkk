@@ -1,6 +1,8 @@
 -- Migração 001: adiciona o status "ocasional" (jogos que você joga de vez em quando).
 -- O banco antigo só aceita 4 status (restrição CHECK), e o SQLite não permite alterar essa
 -- restrição; por isso a tabela "games" é recriada com os mesmos dados.
+-- Se o Worker novo já tiver criado a coluna "requirements" (requisitos de sistema), rode esta migração
+-- ANTES de publicar o Worker, ou depois apenas rode "Buscar requisitos" de novo no painel.
 -- Rode UMA vez, na pasta worker:
 --   npx wrangler d1 execute poseidonkk --remote --file=migrations/001_status_ocasional.sql
 -- Antes, por segurança, faça um backup:

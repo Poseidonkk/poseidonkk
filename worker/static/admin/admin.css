@@ -134,7 +134,7 @@ fieldset.f { border: 0; padding: 0; margin: 0; min-width: 0; }
 .row--add { flex-wrap: nowrap; }
 .row--add .select { max-width: 280px; padding-right: 8px; }
 .links { display: flex; flex-direction: column; gap: 10px; }
-.link { display: grid; grid-template-columns: 130px minmax(0, 2fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: center; padding: 10px; border-radius: 14px; background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
+.link { display: grid; grid-template-columns: 44px 130px minmax(0, 2fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: center; padding: 10px; border-radius: 14px; background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
 .link .input { background: var(--surface); }
 .link__net { font-weight: 600; font-size: 14px; color: var(--cyan); }
 @media (max-width: 860px) { .link { grid-template-columns: 1fr; } }
@@ -168,3 +168,13 @@ fieldset.f { border: 0; padding: 0; margin: 0; min-width: 0; }
 .steam > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .steam__avatar { width: 48px; height: 48px; border-radius: 12px; flex: none; }
 .notice { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; color: var(--text); background: rgba(255, 200, 87, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 200, 87, 0.35); }
+
+/* Ordem dos links */
+.link__move { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.link__pos { font-size: 12px; font-weight: 700; color: var(--muted); cursor: grab; padding: 0 6px; user-select: none; }
+.move { width: 28px; height: 22px; border: 0; border-radius: 6px; background: var(--surface); color: var(--text); font-size: 13px; line-height: 1; }
+.move:disabled { opacity: 0.3; }
+.move:not(:disabled):active { transform: scale(0.92); }
+.link.is-over { box-shadow: 0 0 0 2px var(--accent); }
+.row--req { align-items: center; margin-top: 4px; }
+@media (max-width: 860px) { .link__move { flex-direction: row; justify-content: flex-start; } }

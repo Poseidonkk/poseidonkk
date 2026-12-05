@@ -164,3 +164,15 @@
 @media (hover: hover) and (pointer: fine) { .totop.is-visible:hover { opacity: 1; box-shadow: 0 10px 34px var(--accent-glow); transform: translateY(-2px); } }
 html:has(dialog.modal[open]) .totop { opacity: 0; pointer-events: none; }
 @media (max-width: 720px) { .totop { width: 44px; height: 44px; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); } }
+
+/* Requisitos de sistema no modal */
+.modal__reqs { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border-radius: 16px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.modal__reqs > h3 { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--highlight); }
+.reqs { display: grid; gap: 20px 32px; }
+.reqs--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.reqs__col h4 { margin: 0 0 8px; font-family: var(--font-display); font-size: 0.9375rem; font-weight: 600; }
+.reqs dl { margin: 0; display: grid; gap: 2px; }
+.reqs dt { margin-top: 8px; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.reqs dt:first-child { margin-top: 0; }
+.reqs dd { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
+@media (max-width: 720px) { .reqs--2 { grid-template-columns: 1fr; } }

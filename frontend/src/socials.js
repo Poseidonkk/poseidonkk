@@ -39,6 +39,8 @@ export function renderSocials(root, socials) {
   const list = (Array.isArray(socials) ? socials : []).filter((s) => s && GLYPHS[s.network] && /^https?:\/\//i.test(s.url || ''));
   root.replaceChildren();
   root.hidden = list.length === 0;
+  const navLink = document.getElementById('navSocials'); // o atalho "Redes" do cabeçalho só existe se houver links
+  if (navLink) navLink.hidden = list.length === 0;
   if (!list.length) return;
   const sameCount = {};
   for (const s of list) sameCount[s.network] = (sameCount[s.network] || 0) + 1;

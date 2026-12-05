@@ -202,6 +202,7 @@ html.js-reveal .insights.in .bar__fill::after { animation: bar-sheen 5.6s ease-i
 }
 
 /* Pesquisa: a seção mantém altura mínima para a página não "pular" quando poucos resultados restam. */
+#socials { scroll-margin-top: 120px; }
 /* Links de âncora ficam abaixo da barra fixa (não usar scroll-padding no html: ele puxa a página ao digitar na busca). */
 main > section[id] { scroll-margin-top: 88px; }
 .library.is-searching { min-height: 100vh; }
