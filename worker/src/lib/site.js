@@ -125,7 +125,7 @@ export function isSiteOrigin(request, env) {
 
 // ---------- compartilhamento ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const STATUS = { completed: 'Finalizado', playing: 'Em andamento', abandoned: 'Abandonado', backlog: 'Na fila' };
+const STATUS = { completed: 'Finalizado', playing: 'Em andamento', occasional: 'Ocasional', abandoned: 'Abandonado', backlog: 'Na fila' };
 const httpsOnly = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : '');
 
 export function siteUrl(env) {

@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS games (
   rating        REAL CHECK (rating IS NULL OR (rating >= 0 AND rating <= 10)),
   comment       TEXT,
   status        TEXT    NOT NULL DEFAULT 'backlog'
-                CHECK (status IN ('completed','playing','abandoned','backlog')),
+                CHECK (status IN ('completed','playing','occasional','abandoned','backlog')),
   is_favorite   INTEGER NOT NULL DEFAULT 0,
   is_featured   INTEGER NOT NULL DEFAULT 0,   -- destaque principal (no máximo um)
   completed_100 INTEGER NOT NULL DEFAULT 0,

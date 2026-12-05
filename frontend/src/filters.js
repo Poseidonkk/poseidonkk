@@ -5,6 +5,7 @@ export const CATEGORIES = [
   { id: 'all', label: 'Todos', test: () => true },
   { id: 'completed', label: 'Finalizados', test: (g) => g.status === 'completed' },
   { id: 'playing', label: 'Em andamento', test: (g) => g.status === 'playing' },
+  { id: 'occasional', label: 'Ocasionais', test: (g) => g.status === 'occasional' },
   { id: 'abandoned', label: 'Abandonados', test: (g) => g.status === 'abandoned' },
   { id: 'favorite', label: 'Favoritos', test: (g) => !!g.is_favorite },
   { id: 'backlog', label: 'Na fila', test: (g) => g.status === 'backlog' },

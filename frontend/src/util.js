@@ -44,6 +44,7 @@ export function icon(name, size = 14) {
 export const STATUS_LABEL = {
   completed: 'Finalizado',
   playing: 'Em andamento',
+  occasional: 'Ocasional',
   abandoned: 'Abandonado',
   backlog: 'Na fila',
 };

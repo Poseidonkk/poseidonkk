@@ -20,7 +20,7 @@ function h(tag, attrs, ...children) {
 }
 
 const state = { user: null, games: [], selectedId: null, filter: '', statusFilter: '', order: 'alpha', tab: 'games', settings: null };
-const STATUS = { completed: 'Finalizado', playing: 'Em andamento', abandoned: 'Abandonado', backlog: 'Na fila' };
+const STATUS = { completed: 'Finalizado', playing: 'Em andamento', occasional: 'Ocasional', abandoned: 'Abandonado', backlog: 'Na fila' };
 const LOGIN_ERRORS = {
   'nao-autorizado': 'Esta conta do GitHub não tem permissão para acessar o painel.',
   estado: 'A verificação de segurança do login falhou. Tente entrar de novo.',

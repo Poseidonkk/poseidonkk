@@ -55,6 +55,7 @@
 .card__meta::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; vertical-align: 1px; background: var(--dot, var(--muted)); }
 .card[data-status='completed'] { --dot: #3ddc97; }
 .card[data-status='playing'] { --dot: #ffc857; }
+.card[data-status='occasional'] { --dot: #b794ff; }
 .card[data-status='abandoned'] { --dot: #ff6b7a; }
 .card[data-status='backlog'] { --dot: #6aa8ff; }
 .card__extra { display: none; }

@@ -1,6 +1,6 @@
 // Validação e acesso ao banco para os jogos.
 
-const STATUSES = ['completed', 'playing', 'abandoned', 'backlog'];
+const STATUSES = ['completed', 'playing', 'occasional', 'abandoned', 'backlog'];
 const SEP = '\u001f';
 
 const FIELDS = [
