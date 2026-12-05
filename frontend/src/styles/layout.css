@@ -82,6 +82,9 @@
   overscroll-behavior-x: contain;
 }
 @media (hover: hover) and (pointer: fine) { .shelf__row { cursor: grab; } }
+.shelf__row.is-loop { scroll-snap-type: none; }
+.shelf__btn[hidden] { display: none; }
+.shelf__btn[aria-pressed='true'] { color: var(--highlight); box-shadow: 0 0 0 1px var(--highlight); }
 .shelf__row.is-dragging { cursor: grabbing; scroll-snap-type: none; user-select: none; }
 .shelf__row.is-dragging * { pointer-events: none; }
 .shelf__card img { -webkit-user-drag: none; user-select: none; }
