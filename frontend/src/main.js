@@ -6,7 +6,7 @@ import { mountHero } from './hero.js';
 import { initModal, openFromLocation, setModalList } from './modal.js';
 import { renderStrip, renderInsights } from './insights.js';
 import { renderShelf } from './shelf.js';
-import { initScrollEffects } from './scroll.js';
+import { initScrollEffects, initFooterMark } from './scroll.js';
 import { renderSocials } from './socials.js';
 import { initAccent } from './accent.js';
 import { initToTop } from './totop.js';
@@ -64,6 +64,7 @@ async function start() {
   renderShelf(document.getElementById('agora'), document.getElementById('shelfRow'), games);
   renderLibrary({ animate: true });
   initScrollEffects();
+  initFooterMark();
   subscribe(() => { renderLibrary(); syncUrl(); });
   openFromLocation();
 }

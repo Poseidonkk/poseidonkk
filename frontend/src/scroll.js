@@ -69,3 +69,23 @@ export function initScrollEffects() {
     links.forEach((_, id) => { const s = document.getElementById(id); if (s) spy.observe(s); });
   }
 }
+
+// O nome gigante do rodapé sempre cabe na largura disponível, em qualquer tela (de celular a ultrawide).
+// Mede o texto com um tamanho de referência e escala para preencher a largura; refaz ao redimensionar e quando a fonte carrega.
+export function initFooterMark() {
+  const mark = document.getElementById('footerMark');
+  const text = mark?.firstElementChild;
+  if (!text) return;
+  const REF = 100;
+  const fit = () => {
+    const avail = mark.clientWidth;
+    if (!avail) return;
+    mark.style.setProperty('--mark-size', `${REF}px`);
+    const w = text.getBoundingClientRect().width;
+    if (w) mark.style.setProperty('--mark-size', `${Math.floor((REF * avail * 0.985) / w * 10) / 10}px`);
+  };
+  fit();
+  let lastW = mark.clientWidth;
+  new ResizeObserver(() => { if (mark.clientWidth !== lastW) { lastW = mark.clientWidth; fit(); } }).observe(mark);
+  document.fonts?.ready.then(fit);
+}

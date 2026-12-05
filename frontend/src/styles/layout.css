@@ -186,9 +186,10 @@ html.js-reveal .insights.in .bar__fill::after { animation: bar-sheen 5.6s ease-i
 .footer__nav { display: flex; gap: 20px; }
 .footer__nav a { color: var(--text-2); transition: color var(--dur-hover); }
 @media (hover: hover) and (pointer: fine) { .footer__nav a:hover { color: var(--text); } }
+.footer__mark span { display: inline-block; padding-inline: 0.04em; } /* folga: o espaçamento negativo não corta a última letra */
 .footer__mark {
   margin: 36px 0 -0.1em; text-align: center; user-select: none; white-space: nowrap;
-  font-family: var(--font-display); font-weight: 700; font-size: clamp(3.5rem, 15.2vw, 14.375rem); line-height: 0.9; letter-spacing: -0.055em;
+  font-family: var(--font-display); font-weight: 700; font-size: var(--mark-size, clamp(3.5rem, 12vw, 11rem)); line-height: 0.9; letter-spacing: -0.055em;
   background: linear-gradient(180deg, var(--line-strong) 0%, transparent 88%); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 
