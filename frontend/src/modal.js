@@ -3,6 +3,7 @@
 // "voltar" do navegador fecha o modal.
 
 import { state } from './store.js';
+import { API_URL } from './api.js';
 import {
   h, icon, img, artEl, heroSrc, fmtRating, fmtHours, fmtDate, STATUS_LABEL, prefersReducedMotion,
 } from './util.js';
@@ -16,13 +17,69 @@ const BASE_TITLE = document.title;
 
 const ROUTE = /^#\/jogo\/(\d+)$/;
 
+// Lista usada para ir ao jogo anterior/seguinte (vem de main.js: os jogos visíveis com os filtros atuais).
+let listFn = () => [];
+export function setModalList(fn) { listFn = fn; }
+const siblings = () => {
+  let list = listFn();
+  let i = list.findIndex((x) => x.id === currentId);
+  if (i < 0) { list = state.games; i = list.findIndex((x) => x.id === currentId); } // aberto fora do filtro atual
+  return i < 0 ? { list: [], i: -1 } : { list, i };
+};
+
+// Copia o link do jogo. Com a API configurada, o link é o de compartilhamento (mostra capa e nota no Discord/WhatsApp).
+function shareUrl(id) {
+  return API_URL ? `${API_URL}/api/share/${id}` : `${location.origin}${location.pathname}#/jogo/${id}`;
+}
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = h('textarea', { readonly: '', style: 'position:fixed;opacity:0;top:0;left:0' });
+    ta.value = text;
+    dlg.append(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { /* sem suporte */ }
+    ta.remove();
+    return ok;
+  }
+}
+function copyButton(g) {
+  const label = h('span', null, 'Copiar link');
+  const btn = h('button', { type: 'button', class: 'btn btn--soft' }, icon('link', 15), label);
+  let t = 0;
+  btn.addEventListener('click', async () => {
+    const ok = await copyText(shareUrl(g.id));
+    clearTimeout(t);
+    btn.classList.toggle('is-done', ok);
+    btn.replaceChildren(icon(ok ? 'check' : 'link', 15), h('span', null, ok ? 'Link copiado' : 'Não consegui copiar'));
+    t = setTimeout(() => { btn.classList.remove('is-done'); btn.replaceChildren(icon('link', 15), label); }, 1900);
+  });
+  return btn;
+}
+
+function navButton(dir) {
+  return h('button', {
+    type: 'button', class: `modal__nav modal__nav--${dir < 0 ? 'prev' : 'next'}`,
+    'aria-label': dir < 0 ? 'Jogo anterior' : 'Próximo jogo', title: dir < 0 ? 'Anterior (←)' : 'Próximo (→)',
+    onclick: () => go(dir),
+  }, icon(dir < 0 ? 'chev-l' : 'chev-r', 20));
+}
+
 function buildContent(g) {
+  const { list, i } = siblings();
+  const many = list.length > 1;
   const banner = h(
     'div',
     { class: 'modal__banner' },
     artEl(g),
     img(heroSrc(g), { fallbacks: [g.header_image, g.cover_image] }),
     h('span', { class: 'modal__grab', 'aria-hidden': 'true' }),
+    many && navButton(-1),
+    many && navButton(1),
+    many && h('span', { class: 'modal__count', 'aria-label': `Jogo ${i + 1} de ${list.length}` }, `${i + 1} / ${list.length}`),
     h('button', { type: 'button', class: 'modal__close', 'aria-label': 'Fechar', onclick: requestClose }, icon('close', 18)),
   );
 
@@ -49,6 +106,7 @@ function buildContent(g) {
         { class: 'modal__side' },
         cover,
         g.steam_url && h('a', { class: 'btn btn--primary', href: g.steam_url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir na Steam', icon('out', 14)),
+        copyButton(g),
       ),
       h(
         'div',
@@ -74,7 +132,7 @@ function buildContent(g) {
   ];
 }
 
-function show(id) {
+function show(id, dir = 0) {
   const g = state.games.find((x) => x.id === id);
   if (!g) {
     history.replaceState(null, '', location.pathname + location.search);
@@ -83,10 +141,10 @@ function show(id) {
   clearTimeout(closeTimer);
   resetDrag();
   dlg.classList.remove('is-closing');
+  currentId = id; // antes de montar: os botões anterior/seguinte dependem do jogo atual
   dlg.replaceChildren(...buildContent(g));
   dlg.setAttribute('aria-labelledby', 'modalTitle');
   dlg.scrollTop = 0;
-  currentId = id;
   document.title = `${g.name} · Poseidonkk`;
 
   if (!dlg.open) {
@@ -104,6 +162,26 @@ function show(id) {
     requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add('is-open')));
   }
   lastOrigin = null;
+  if (dir && !prefersReducedMotion()) slideIn(dir);
+}
+
+// Entrada lateral do conteúdo ao trocar de jogo (dir 1 = veio da direita).
+function slideIn(dir) {
+  const from = `translateX(${dir * 44}px)`;
+  const opts = { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' };
+  dlg.querySelector('.modal__main')?.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], opts);
+  dlg.querySelectorAll('.modal__banner > img, .modal__banner > .art').forEach((el) =>
+    el.animate([{ opacity: 0.2, transform: `translateX(${dir * 70}px) scale(1.08)` }, { opacity: 1, transform: 'none' }], opts));
+}
+
+// Vai para o jogo anterior (-1) ou seguinte (1) da lista atual, dando a volta nas pontas.
+function go(dir) {
+  const { list, i } = siblings();
+  if (list.length < 2 || dlg.classList.contains('is-closing')) return;
+  const next = list[(i + dir + list.length) % list.length];
+  // replaceState não cria outra entrada no histórico: "voltar" continua fechando o modal.
+  history.replaceState(null, '', `${location.pathname}${location.search}#/jogo/${next.id}`);
+  show(next.id, dir);
 }
 
 function hide(immediate = false) {
@@ -213,10 +291,85 @@ function initSwipeToClose() {
   dlg.addEventListener('touchcancel', end);
 }
 
+// ---------- Trocar de jogo: deslizar para os lados (celular), arrastar o banner (PC) e setas do teclado ----------
+const SWIPE_DISTANCE = 60;
+
+function initNavGestures() {
+  // Toque: arrasto horizontal em qualquer parte do modal (o vertical continua sendo rolar/fechar).
+  let sx = 0, sy = 0, mode = '', dx = 0;
+  const main = () => dlg.querySelector('.modal__main');
+  dlg.addEventListener('touchstart', (e) => {
+    mode = ''; dx = 0;
+    if (e.touches.length !== 1 || siblings().list.length < 2) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; mode = 'wait';
+  }, { passive: true });
+  dlg.addEventListener('touchmove', (e) => {
+    if (!mode) return;
+    dx = e.touches[0].clientX - sx;
+    const dy = e.touches[0].clientY - sy;
+    if (mode === 'wait') {
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.3) mode = 'x';
+      else { mode = ''; return; }
+    }
+    if (mode === 'x' && main()) {
+      main().style.transition = 'none';
+      main().style.transform = `translateX(${dx * 0.45}px)`;
+      main().style.opacity = String(1 - Math.min(Math.abs(dx) / 500, 0.4));
+    }
+  }, { passive: true });
+  const endTouch = (e) => {
+    const was = mode; mode = '';
+    if (was !== 'x') return;
+    const el = main();
+    if (el) { el.style.removeProperty('transition'); el.style.removeProperty('transform'); el.style.removeProperty('opacity'); }
+    if (e.type === 'touchend' && Math.abs(dx) > SWIPE_DISTANCE) go(dx < 0 ? 1 : -1);
+  };
+  dlg.addEventListener('touchend', endTouch);
+  dlg.addEventListener('touchcancel', endTouch);
+
+  // Mouse: arrastar a imagem grande do topo (o texto do banner não é selecionável, então o arrasto não seleciona nada).
+  let down = null, mdx = 0, moved = false;
+  const banner = () => dlg.querySelector('.modal__banner');
+  const layers = () => dlg.querySelectorAll('.modal__banner > img, .modal__banner > .art');
+  dlg.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !e.target.closest('.modal__banner') || e.target.closest('button') || siblings().list.length < 2) return;
+    down = e.clientX; mdx = 0; moved = false;
+    banner().setPointerCapture(e.pointerId);
+    banner().classList.add('is-grabbing');
+  });
+  dlg.addEventListener('pointermove', (e) => {
+    if (down == null) return;
+    mdx = e.clientX - down;
+    if (Math.abs(mdx) > 4) moved = true;
+    layers().forEach((el) => { el.style.transition = 'none'; el.style.transform = `translateX(${mdx * 0.35}px) scale(1.04)`; });
+  });
+  const endMouse = (e) => {
+    if (down == null) return;
+    const d = mdx; down = null;
+    banner()?.classList.remove('is-grabbing');
+    layers().forEach((el) => { el.style.removeProperty('transition'); el.style.removeProperty('transform'); });
+    if (e.type === 'pointerup' && Math.abs(d) > SWIPE_DISTANCE) go(d < 0 ? 1 : -1);
+  };
+  dlg.addEventListener('pointerup', endMouse);
+  dlg.addEventListener('pointercancel', endMouse);
+  // Soltar o mouse depois de arrastar não pode contar como clique no fundo.
+  dlg.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); moved = false; } }, true);
+
+  document.addEventListener('keydown', (e) => {
+    if (!dlg.open || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (/^(input|textarea|select)$/i.test(document.activeElement?.tagName || '')) return;
+    e.preventDefault();
+    go(e.key === 'ArrowRight' ? 1 : -1);
+  });
+}
+
 export function initModal() {
   // (o gesto é ligado abaixo, depois de dlg existir)
   dlg = document.getElementById('modal');
   initSwipeToClose();
+  initNavGestures();
   dlg.addEventListener('click', (e) => { if (e.target === dlg) requestClose(); });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); requestClose(); });
   window.addEventListener('hashchange', syncFromHash);

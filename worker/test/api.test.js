@@ -257,3 +257,87 @@ test('conversão de datas e limpeza de HTML da Steam', () => {
   assert.equal(parseSteamDate('Em breve'), null);
   assert.equal(stripHtml('<p>Oi&nbsp;<b>você</b></p>'), 'Oi você');
 });
+
+// ---------- configurações, visitas e compartilhamento ----------
+
+test('configurações públicas começam com o padrão', async () => {
+  const res = await call('/api/settings', { headers: { Origin: 'https://dono.github.io' } });
+  assert.equal(res.status, 200);
+  const s = await res.json();
+  assert.deepEqual(s.socials, []);
+  assert.deepEqual(s.features, { commentPreview: true, accentPicker: true });
+  assert.equal(res.headers.get('access-control-allow-origin'), 'https://dono.github.io');
+});
+
+test('salvar configurações exige login e mesma origem', async () => {
+  assert.equal((await call('/api/admin/settings', { method: 'PUT', body: { socials: [] } })).status, 401);
+  assert.equal((await call('/api/admin/settings', { method: 'PUT', body: { socials: [] }, auth: true, sameOrigin: false })).status, 403);
+});
+
+test('redes sociais: várias da mesma rede, e só endereços válidos', async () => {
+  const good = {
+    socials: [
+      { network: 'youtube', url: 'https://youtube.com/@canal1', label: 'Canal principal' },
+      { network: 'youtube', url: 'https://youtube.com/@canal2', label: 'Canal de cortes' },
+      { network: 'instagram', url: 'https://instagram.com/eu' },
+    ],
+    features: { commentPreview: false, accentPicker: true },
+  };
+  let res = await call('/api/admin/settings', { method: 'PUT', body: good, auth: true });
+  assert.equal(res.status, 200);
+  const pub = await (await call('/api/settings')).json();
+  assert.equal(pub.socials.length, 3);
+  assert.equal(pub.socials.filter((s) => s.network === 'youtube').length, 2);
+  assert.equal(pub.features.commentPreview, false);
+
+  for (const bad of [
+    { socials: [{ network: 'youtube', url: 'javascript:alert(1)' }] },
+    { socials: [{ network: 'youtube', url: 'youtube.com/semprotocolo' }] },
+    { socials: [{ network: 'rede-inventada', url: 'https://x.com/a' }] },
+    { socials: [{ network: 'x', url: 'https://x.com/a', label: 'a'.repeat(41) }] },
+    { socials: 'texto' },
+  ]) {
+    res = await call('/api/admin/settings', { method: 'PUT', body: bad, auth: true });
+    assert.equal(res.status, 400, JSON.stringify(bad));
+  }
+  // Uma tentativa recusada não apaga o que já estava salvo.
+  assert.equal((await (await call('/api/settings')).json()).socials.length, 3);
+});
+
+test('visitas: conta só do site e mostra no painel', async () => {
+  const site = { Origin: 'https://dono.github.io' };
+  assert.equal((await call('/api/hit?u=1', { method: 'POST', headers: site, sameOrigin: false })).status, 204);
+  assert.equal((await call('/api/hit', { method: 'POST', headers: site, sameOrigin: false })).status, 204);
+  // De outro site não conta.
+  await call('/api/hit?u=1', { method: 'POST', headers: { Origin: 'https://malvado.com' }, sameOrigin: false });
+
+  assert.equal((await call('/api/admin/visits')).status, 401);
+  const v = await (await call('/api/admin/visits', { auth: true })).json();
+  assert.equal(v.today.views, 2);
+  assert.equal(v.today.uniques, 1);
+  assert.equal(v.series.length, 30);
+  assert.equal(v.total.views, 2);
+});
+
+test('link de compartilhamento mostra o jogo e redireciona para o site', async () => {
+  env.SITE_URL = 'https://dono.github.io/biblioteca/';
+  const created = await (await call('/api/games', {
+    method: 'POST', auth: true,
+    body: game({ steam_app_id: 777, name: 'Jogo <b>"X"</b>', comment: 'Muito bom & divertido', header_image: 'https://example.com/h.jpg' }),
+  })).json();
+  const res = await call(`/api/share/${created.id}`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /text\/html/);
+  const html = await res.text();
+  assert.match(html, /og:image" content="https:\/\/example\.com\/h\.jpg"/);
+  assert.match(html, /Nota 9,5/);
+  assert.match(html, new RegExp(`https://dono\\.github\\.io/biblioteca/#/jogo/${created.id}`));
+  // Nada do que veio do jogo pode virar HTML.
+  assert.ok(!html.includes('<b>"X"</b>'));
+  assert.match(html, /&lt;b&gt;/);
+
+  const missing = await call('/api/share/99999');
+  assert.equal(missing.status, 302);
+  assert.equal(missing.headers.get('location'), 'https://dono.github.io/biblioteca/');
+  delete env.SITE_URL;
+});

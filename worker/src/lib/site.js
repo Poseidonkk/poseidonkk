@@ -1,0 +1,176 @@
+// Configurações do site (redes sociais e recursos opcionais), contador de visitas
+// e a página de compartilhamento de um jogo (com imagem e nota na pré-visualização).
+
+import { allowedOrigins } from './http.js';
+import { getGame } from './games.js';
+
+// Redes aceitas. "website" serve para qualquer outro endereço (site, blog, loja...).
+export const NETWORKS = [
+  'youtube', 'twitch', 'kick', 'instagram', 'tiktok', 'x', 'facebook', 'threads', 'bluesky',
+  'discord', 'telegram', 'steam', 'github', 'reddit', 'spotify', 'linkedin', 'website',
+];
+
+export const DEFAULT_SETTINGS = {
+  socials: [],
+  features: { commentPreview: true, accentPicker: true },
+};
+
+const MAX_SOCIALS = 40;
+
+// As tabelas são criadas na primeira vez que são usadas, então não é preciso rodar migração.
+const ready = new WeakSet();
+export async function ensureSchema(db) {
+  if (ready.has(db)) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)').run();
+  await db
+    .prepare('CREATE TABLE IF NOT EXISTS visits (day TEXT PRIMARY KEY, views INTEGER NOT NULL DEFAULT 0, uniques INTEGER NOT NULL DEFAULT 0)')
+    .run();
+  ready.add(db);
+}
+
+function cleanUrl(v) {
+  const s = String(v ?? '').trim();
+  if (!s || s.length > 300) return null;
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function validateSettings(b) {
+  const errors = [];
+  const socials = [];
+  if (b.socials != null && !Array.isArray(b.socials)) errors.push('Redes sociais em formato inválido.');
+  const list = Array.isArray(b.socials) ? b.socials : [];
+  if (list.length > MAX_SOCIALS) errors.push(`No máximo ${MAX_SOCIALS} links.`);
+  list.slice(0, MAX_SOCIALS).forEach((s, i) => {
+    if (!s || typeof s !== 'object') return errors.push(`Link ${i + 1} inválido.`);
+    if (!NETWORKS.includes(s.network)) return errors.push(`Link ${i + 1}: rede desconhecida.`);
+    const url = cleanUrl(s.url);
+    if (!url) return errors.push(`Link ${i + 1}: use um endereço completo começando com https://`);
+    const label = String(s.label ?? '').trim();
+    if (label.length > 40) return errors.push(`Link ${i + 1}: o nome passa de 40 caracteres.`);
+    socials.push({ network: s.network, url, label });
+  });
+
+  const features = { ...DEFAULT_SETTINGS.features };
+  if (b.features != null && (typeof b.features !== 'object' || Array.isArray(b.features))) errors.push('Recursos em formato inválido.');
+  for (const key of Object.keys(features)) {
+    if (b.features && key in b.features) features[key] = b.features[key] === true;
+  }
+  return { errors, value: { socials, features } };
+}
+
+export async function getSettings(db) {
+  await ensureSchema(db);
+  const { results } = await db.prepare('SELECT key, value FROM settings').all();
+  const out = { socials: [...DEFAULT_SETTINGS.socials], features: { ...DEFAULT_SETTINGS.features } };
+  for (const row of results) {
+    try {
+      const v = JSON.parse(row.value);
+      if (row.key === 'socials' && Array.isArray(v)) out.socials = v;
+      if (row.key === 'features' && v && typeof v === 'object') out.features = { ...out.features, ...v };
+    } catch { /* valor corrompido: usa o padrão */ }
+  }
+  return out;
+}
+
+export async function saveSettings(db, value) {
+  await ensureSchema(db);
+  const up = (key, v) =>
+    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, JSON.stringify(v));
+  await db.batch([up('socials', value.socials), up('features', value.features)]);
+}
+
+// ---------- visitas ----------
+// Guarda só contadores por dia (visitas e visitantes únicos). Nenhum IP, nenhum identificador.
+const dayOf = (ms) => new Date(ms - 3 * 3600 * 1000).toISOString().slice(0, 10); // dia em Brasília
+
+export async function recordHit(db, unique, now = Date.now()) {
+  await ensureSchema(db);
+  await db
+    .prepare('INSERT INTO visits (day, views, uniques) VALUES (?, 1, ?) ON CONFLICT(day) DO UPDATE SET views = views + 1, uniques = uniques + excluded.uniques')
+    .bind(dayOf(now), unique ? 1 : 0)
+    .run();
+}
+
+export async function getVisits(db, days = 30, now = Date.now()) {
+  await ensureSchema(db);
+  const { results } = await db.prepare('SELECT day, views, uniques FROM visits ORDER BY day').all();
+  const byDay = new Map(results.map((r) => [r.day, r]));
+  const series = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const day = dayOf(now - i * 86400000);
+    const r = byDay.get(day);
+    series.push({ day, views: r?.views ?? 0, uniques: r?.uniques ?? 0 });
+  }
+  const sum = (arr, k) => arr.reduce((s, x) => s + x[k], 0);
+  return {
+    series,
+    today: series[series.length - 1],
+    last7: { views: sum(series.slice(-7), 'views'), uniques: sum(series.slice(-7), 'uniques') },
+    last30: { views: sum(series, 'views'), uniques: sum(series, 'uniques') },
+    total: { views: sum(results, 'views'), uniques: sum(results, 'uniques') },
+  };
+}
+
+// Só conta visitas vindas do site (ou de localhost, para testes).
+export function isSiteOrigin(request, env) {
+  const origin = request.headers.get('Origin');
+  if (!origin) return false;
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || allowedOrigins(env).includes(origin);
+}
+
+// ---------- compartilhamento ----------
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const STATUS = { completed: 'Finalizado', playing: 'Em andamento', abandoned: 'Abandonado', backlog: 'Na fila' };
+const httpsOnly = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : '');
+
+export function siteUrl(env) {
+  const fixed = String(env.SITE_URL || '').trim();
+  if (fixed) return fixed.endsWith('/') ? fixed : `${fixed}/`;
+  const first = allowedOrigins(env)[0];
+  return first ? `${first}/` : '/';
+}
+
+export async function sharePage(env, request, id) {
+  const base = siteUrl(env);
+  const game = await getGame(env.DB, id);
+  const target = game ? `${base}#/jogo/${game.id}` : base;
+  const headers = {
+    'content-type': 'text/html; charset=utf-8',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+    'cache-control': 'public, max-age=300',
+  };
+  if (!game) return new Response(null, { status: 302, headers: { Location: base, 'cache-control': 'no-store' } });
+
+  const rating = game.rating != null ? `Nota ${String(game.rating).replace('.', ',')}` : '';
+  const lead = [rating, STATUS[game.status], game.genres.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+  const comment = (game.comment || game.description || '').replace(/\s+/g, ' ').trim();
+  const desc = [lead, comment.length > 140 ? `${comment.slice(0, 139).trimEnd()}…` : comment].filter(Boolean).join(' — ');
+  const image = httpsOnly(game.header_image) || httpsOnly(game.cover_image);
+  const title = `${game.name} · Poseidonkk`;
+  const self = new URL(request.url).toString();
+  const html = `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>${esc(title)}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="${esc(desc)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Poseidonkk">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${esc(self)}">
+${image ? `<meta property="og:image" content="${esc(image)}">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:image" content="${esc(image)}">` : '<meta name="twitter:card" content="summary">'}
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(desc)}">
+<meta http-equiv="refresh" content="0;url=${esc(target)}">
+<link rel="canonical" href="${esc(target)}">
+</head><body><p>Abrindo <a href="${esc(target)}">${esc(game.name)}</a>…</p>
+<script>location.replace(${JSON.stringify(target).replace(/</g, '\\u003c')});</script>
+</body></html>`;
+  return new Response(html, { status: 200, headers });
+}

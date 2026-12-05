@@ -5,6 +5,7 @@ import { HttpError, json, error, readJson, publicCors, isSameOrigin } from './li
 import { getSession, requireAdmin, startLogin, finishLogin, logoutCookie } from './lib/auth.js';
 import { validateGame, listGames, getGame, createGame, updateGame, deleteGame } from './lib/games.js';
 import { searchGames, getApp, syncHours } from './lib/steam.js';
+import { validateSettings, getSettings, saveSettings, recordHit, getVisits, isSiteOrigin, sharePage } from './lib/site.js';
 
 export default {
   async fetch(request, env) {
@@ -28,11 +29,12 @@ async function route(request, env) {
   const { pathname } = url;
   const method = request.method;
   const cors = publicCors(request, env);
+  let m;
 
   if (method === 'OPTIONS') {
     return new Response(null, {
       status: 204,
-      headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Max-Age': '86400' },
+      headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '86400' },
     });
   }
 
@@ -47,11 +49,27 @@ async function route(request, env) {
     });
   }
 
-  let m = pathname.match(/^\/api\/games\/(\d+)$/);
+  m = pathname.match(/^\/api\/games\/(\d+)$/);
   if (m && method === 'GET') {
     const game = await getGame(env.DB, Number(m[1]));
     return game ? json(game, 200, { ...cors, 'cache-control': 'public, max-age=15' }) : error(404, 'Jogo não encontrado.');
   }
+
+  // Configurações públicas (redes sociais e recursos ligados/desligados).
+  if (method === 'GET' && pathname === '/api/settings') {
+    return json(await getSettings(env.DB), 200, { ...cors, 'cache-control': 'public, max-age=30, s-maxage=60' });
+  }
+
+  // Contador de visitas: só números por dia, sem IP nem identificador. Só aceita o site.
+  if (method === 'POST' && pathname === '/api/hit') {
+    if (!isSiteOrigin(request, env)) return new Response(null, { status: 204, headers: cors });
+    await recordHit(env.DB, url.searchParams.get('u') === '1');
+    return new Response(null, { status: 204, headers: { ...cors, 'cache-control': 'no-store' } });
+  }
+
+  // Link de compartilhamento: mostra capa, nota e comentário na pré-visualização e abre o jogo no site.
+  m = pathname.match(/^\/api\/share\/(\d+)$/);
+  if (m && method === 'GET') return sharePage(env, request, Number(m[1]));
 
   // ---------- Autenticação ----------
   if (pathname === '/api/auth/login' && method === 'GET') return startLogin(request, env);
@@ -69,6 +87,15 @@ async function route(request, env) {
   if (!pathname.startsWith('/api/')) return error(404, 'Não encontrado.');
   await requireAdmin(request, env);
   if (method !== 'GET' && !isSameOrigin(request)) return error(403, 'Origem não permitida.');
+
+  if (pathname === '/api/admin/settings' && method === 'GET') return json(await getSettings(env.DB), 200, { 'cache-control': 'no-store' });
+  if (pathname === '/api/admin/settings' && method === 'PUT') {
+    const { errors, value } = validateSettings(await readJson(request));
+    if (errors.length) return json({ error: errors[0], errors }, 400);
+    await saveSettings(env.DB, value);
+    return json(await getSettings(env.DB));
+  }
+  if (pathname === '/api/admin/visits' && method === 'GET') return json(await getVisits(env.DB), 200, { 'cache-control': 'no-store' });
 
   if (pathname === '/api/steam/search' && method === 'GET') {
     return json(await searchGames(url.searchParams.get('q')), 200, { 'cache-control': 'no-store' });

@@ -19,7 +19,7 @@ function h(tag, attrs, ...children) {
   return el;
 }
 
-const state = { user: null, games: [], selectedId: null, filter: '' };
+const state = { user: null, games: [], selectedId: null, filter: '', tab: 'games', settings: null };
 const STATUS = { completed: 'Finalizado', playing: 'Em andamento', abandoned: 'Abandonado', backlog: 'Na fila' };
 const LOGIN_ERRORS = {
   'nao-autorizado': 'Esta conta do GitHub não tem permissão para acessar o painel.',
@@ -380,16 +380,43 @@ async function syncHours() {
   }
 }
 
-async function renderDashboard() {
-  $('#user').hidden = false;
-  $('#who').textContent = `@${state.user}`;
-  $('#app').replaceChildren(
+const TABS = [
+  ['games', 'Jogos'],
+  ['socials', 'Redes sociais'],
+  ['features', 'Recursos'],
+  ['visits', 'Visitas'],
+];
+
+function renderTabs() {
+  $('#tabs').replaceChildren(
+    ...TABS.map(([id, label]) =>
+      h('button', { type: 'button', class: 'tabs__btn', 'aria-current': String(state.tab === id), onclick: () => showTab(id) }, label)),
+  );
+}
+
+async function showTab(id) {
+  state.tab = id;
+  renderTabs();
+  const body = $('#tabbody');
+  body.replaceChildren(h('p', { class: 'loading' }, 'Carregando…'));
+  try {
+    if (id === 'games') await renderGamesTab(body);
+    else if (id === 'socials') await renderSocialsTab(body);
+    else if (id === 'features') await renderFeaturesTab(body);
+    else await renderVisitsTab(body);
+  } catch (err) {
+    body.replaceChildren(h('p', { class: 'form-error' }, err.message));
+  }
+}
+
+async function renderGamesTab(body) {
+  body.replaceChildren(
     h('div', { class: 'layout' },
       h('section', { class: 'panel', 'aria-labelledby': 'libH' },
         h('div', { class: 'panel__head' },
           h('div', null, h('h2', { id: 'libH' }, 'Biblioteca'), h('span', { class: 'sub', id: 'count' })),
           h('button', { type: 'button', class: 'btn', onclick: () => { state.selectedId = null; renderList(); renderEditor(null); $('#steam-q')?.focus(); } }, 'Novo jogo')),
-        h('input', { class: 'input', type: 'search', placeholder: 'Filtrar por nome', 'aria-label': 'Filtrar por nome', oninput: (e) => { state.filter = e.target.value; renderList(); } }),
+        h('input', { class: 'input', type: 'search', placeholder: 'Filtrar por nome', 'aria-label': 'Filtrar por nome', value: state.filter, oninput: (e) => { state.filter = e.target.value; renderList(); } }),
         h('div', { class: 'list', id: 'list' }),
         h('button', { type: 'button', class: 'btn btn--quiet', id: 'sync', onclick: syncHours }, 'Sincronizar horas com a Steam')),
       h('section', { class: 'panel', id: 'editor', 'aria-label': 'Editor de jogo' }),
@@ -401,8 +428,129 @@ async function renderDashboard() {
     toast(err.message, true);
   }
   renderList();
-  renderEditor(null);
-  $('#steam-q')?.focus();
+  renderEditor(state.games.find((g) => g.id === state.selectedId) || null);
+  if (!state.selectedId) $('#steam-q')?.focus();
+}
+
+// ---------- configurações do site (redes sociais e recursos) ----------
+const NETWORK_LABELS = {
+  youtube: 'YouTube', twitch: 'Twitch', kick: 'Kick', instagram: 'Instagram', tiktok: 'TikTok', x: 'X (Twitter)',
+  facebook: 'Facebook', threads: 'Threads', bluesky: 'Bluesky', discord: 'Discord', telegram: 'Telegram',
+  steam: 'Steam', github: 'GitHub', reddit: 'Reddit', spotify: 'Spotify', linkedin: 'LinkedIn', website: 'Site / outro',
+};
+const clone = (v) => JSON.parse(JSON.stringify(v));
+
+async function loadSettings() {
+  state.settings = await api('/api/admin/settings');
+  return state.settings;
+}
+
+async function saveSettings(patch) {
+  const next = { ...clone(state.settings), ...patch };
+  state.settings = await api('/api/admin/settings', { method: 'PUT', body: next });
+}
+
+async function renderSocialsTab(body) {
+  await loadSettings();
+  let draft = clone(state.settings.socials);
+  const list = h('div', { class: 'links' });
+  const picker = h('select', { class: 'select', 'aria-label': 'Rede social a adicionar' },
+    Object.entries(NETWORK_LABELS).map(([k, v]) => h('option', { value: k }, v)));
+
+  const draw = () => {
+    if (!draft.length) {
+      list.replaceChildren(h('p', { class: 'empty' }, 'Nenhum link ainda. Escolha uma rede acima e clique em "Adicionar". Os ícones só aparecem no site depois que houver um link aqui.'));
+      return;
+    }
+    list.replaceChildren(
+      ...draft.map((item, i) =>
+        h('div', { class: 'link' },
+          h('span', { class: 'link__net' }, NETWORK_LABELS[item.network] || item.network),
+          h('input', { class: 'input', type: 'url', placeholder: 'https://…', 'aria-label': `Endereço (${NETWORK_LABELS[item.network]})`, value: item.url, oninput: (e) => { item.url = e.target.value; } }),
+          h('input', { class: 'input', type: 'text', maxlength: 40, placeholder: 'Nome (opcional), ex.: Canal de cortes', 'aria-label': 'Nome do link', value: item.label || '', oninput: (e) => { item.label = e.target.value; } }),
+          h('button', { type: 'button', class: 'btn btn--quiet btn--ghost-danger', 'aria-label': `Remover ${NETWORK_LABELS[item.network]}`, onclick: () => { draft.splice(i, 1); draw(); } }, 'Remover'))),
+    );
+  };
+  draw();
+
+  const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
+    save.disabled = true;
+    try {
+      await saveSettings({ socials: draft.map((d) => ({ network: d.network, url: d.url.trim(), label: (d.label || '').trim() })) });
+      draft = clone(state.settings.socials);
+      draw();
+      toast('Redes sociais salvas. Aparecem no site em até 1 minuto.');
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      save.disabled = false;
+    }
+  } }, 'Salvar redes sociais');
+
+  body.replaceChildren(
+    h('section', { class: 'panel' },
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Redes sociais'), h('span', { class: 'sub' }, 'Você pode ter vários links da mesma rede, como dois canais do YouTube.'))),
+      h('div', { class: 'row row--add' }, picker,
+        h('button', { type: 'button', class: 'btn btn--quiet', onclick: () => { draft.push({ network: picker.value, url: '', label: '' }); draw(); list.querySelector('.link:last-child input')?.focus(); } }, 'Adicionar')),
+      list,
+      h('div', { class: 'actions' }, h('span', { class: 'hint' }, 'Links vazios não são salvos nem mostrados no site.'), save)),
+  );
+}
+
+const FEATURE_INFO = [
+  ['commentPreview', 'Prévia do comentário nos cards', 'Ao passar o mouse sobre um card, mostra um trecho do seu comentário sobre a capa (só no computador).'],
+  ['accentPicker', 'Seletor de cor de destaque', 'Mostra no topo do site o botão para o visitante escolher a cor de destaque do site (fica salvo só no navegador dele).'],
+];
+
+async function renderFeaturesTab(body) {
+  await loadSettings();
+  const draft = { ...state.settings.features };
+  const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
+    save.disabled = true;
+    try {
+      await saveSettings({ features: draft });
+      toast('Recursos salvos. Aparecem no site em até 1 minuto.');
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      save.disabled = false;
+    }
+  } }, 'Salvar recursos');
+  body.replaceChildren(
+    h('section', { class: 'panel' },
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Recursos do site'), h('span', { class: 'sub' }, 'Desligar esconde o recurso no site sem apagar nada. Dá para ligar de novo quando quiser.'))),
+      h('div', { class: 'switches' },
+        FEATURE_INFO.map(([key, title, text]) =>
+          h('label', { class: 'switch' },
+            h('input', { type: 'checkbox', checked: draft[key] !== false, onchange: (e) => { draft[key] = e.target.checked; } }),
+            h('span', { class: 'switch__ui', 'aria-hidden': 'true' }),
+            h('span', { class: 'switch__txt' }, h('b', null, title), h('span', null, text))))),
+      h('div', { class: 'actions' }, h('span', { class: 'hint' }), save)),
+  );
+}
+
+async function renderVisitsTab(body) {
+  const v = await api('/api/admin/visits');
+  const max = Math.max(1, ...v.series.map((d) => d.views));
+  const tile = (label, d) => h('div', { class: 'tile' }, h('span', null, label), h('b', null, String(d.views)), h('small', null, `${d.uniques} ${d.uniques === 1 ? 'visitante' : 'visitantes'}`));
+  const fmtDay = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  body.replaceChildren(
+    h('section', { class: 'panel' },
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Visitas ao site'), h('span', { class: 'sub' }, 'Contagem simples e anônima, sem cookies. Guarda só números por dia.'))),
+      h('div', { class: 'tiles' }, tile('Hoje', v.today), tile('Últimos 7 dias', v.last7), tile('Últimos 30 dias', v.last30), tile('Desde o início', v.total)),
+      h('div', { class: 'chart', role: 'img', 'aria-label': `Visitas por dia nos últimos 30 dias, máximo ${max}` },
+        v.series.map((d) => h('div', { class: 'chart__col', title: `${fmtDay(d.day)}: ${d.views} visita(s), ${d.uniques} visitante(s)` },
+          h('span', { class: 'chart__bar', style: `height:${Math.max(d.views ? 4 : 1, (d.views / max) * 100)}%` })))),
+      h('div', { class: 'chart__axis' }, h('span', null, fmtDay(v.series[0].day)), h('span', null, 'Hoje')),
+      h('p', { class: 'hint' }, '"Visitas" conta cada vez que alguém abre o site (uma por sessão do navegador). "Visitantes" conta cada navegador uma vez por dia. As suas próprias visitas também entram na conta.')),
+  );
+}
+
+async function renderDashboard() {
+  $('#user').hidden = false;
+  $('#who').textContent = `@${state.user}`;
+  $('#app').replaceChildren(h('nav', { class: 'tabs', id: 'tabs', 'aria-label': 'Seções do painel' }), h('div', { id: 'tabbody' }));
+  await showTab(state.tab);
 }
 
 async function start() {

@@ -1,12 +1,16 @@
-import { loadGames } from './api.js';
+import { loadGames, loadSettings } from './api.js';
 import { state, set, subscribe } from './store.js';
 import { initTheme, savedLayout, saveLayout } from './theme.js';
-import { mountLibrary, renderLibrary, filtersFromUrl, syncUrl, applyFilter } from './library.js';
+import { mountLibrary, renderLibrary, filtersFromUrl, syncUrl, applyFilter, visibleGames } from './library.js';
 import { mountHero } from './hero.js';
-import { initModal, openFromLocation } from './modal.js';
+import { initModal, openFromLocation, setModalList } from './modal.js';
 import { renderStrip, renderInsights } from './insights.js';
 import { renderShelf } from './shelf.js';
 import { initScrollEffects } from './scroll.js';
+import { renderSocials } from './socials.js';
+import { initAccent } from './accent.js';
+import { initToTop } from './totop.js';
+import { trackVisit } from './track.js';
 
 const NOTICES = {
   demo: 'Modo demonstração: estes jogos são fictícios. Para ver a sua biblioteca, coloque o endereço do Worker em config.js.',
@@ -34,8 +38,16 @@ async function start() {
     document.getElementById('search').focus();
   });
 
-  const { games, source } = await loadGames();
+  // Jogos e configurações do painel admin chegam juntos; as configurações nunca bloqueiam o site.
+  const [{ games, source }, settings] = await Promise.all([loadGames(), loadSettings()]);
   state.games = games;
+  state.features = settings.features;
+  state.socials = settings.socials;
+  setModalList(visibleGames);
+  initAccent(settings.features.accentPicker);
+  renderSocials(document.getElementById('socials'), settings.socials);
+  initToTop();
+  trackVisit();
   Object.assign(state, filtersFromUrl(games));
   document.getElementById('skeleton')?.remove();
 

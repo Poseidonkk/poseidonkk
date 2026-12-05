@@ -4,35 +4,19 @@
 import { state, set } from './store.js';
 import { h, icon, img, artEl, hue, fmtRating, excerpt, yearOf, STATUS_LABEL } from './util.js';
 import { wordsOf, searchRank } from './search.js';
+import { CATEGORIES, SORTERS, availableCategories, availableSorts, matchesExtras, extraLabel, BANDS } from './filters.js';
+import { openGame } from './modal.js';
 
-export const CATEGORIES = [
-  { id: 'all', label: 'Todos', test: () => true },
-  { id: 'completed', label: 'Finalizados', test: (g) => g.status === 'completed' },
-  { id: 'playing', label: 'Em andamento', test: (g) => g.status === 'playing' },
-  { id: 'abandoned', label: 'Abandonados', test: (g) => g.status === 'abandoned' },
-  { id: 'favorite', label: 'Favoritos', test: (g) => g.is_favorite },
-  { id: 'backlog', label: 'Na fila', test: (g) => g.status === 'backlog' },
-  { id: 'full', label: '100% concluídos', test: (g) => g.completed_100 },
-];
-
-const byRating = (dir) => (a, b) => {
-  if (a.rating == null && b.rating == null) return b.id - a.id;
-  if (a.rating == null) return 1; // sem nota vai para o fim nas duas direções
-  if (b.rating == null) return -1;
-  return (a.rating - b.rating) * dir || b.id - a.id;
-};
-export const SORTERS = {
-  'rating-desc': byRating(-1),
-  'rating-asc': byRating(1),
-  name: (a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }),
-  recent: (a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || b.id - a.id,
-};
+export { CATEGORIES, SORTERS, availableCategories, availableSorts };
 
 export function visibleGames() {
   const cat = CATEGORIES.find((c) => c.id === state.cat) || CATEGORIES[0];
   const tokens = wordsOf(state.query.trim());
   const sorter = SORTERS[state.sort] || SORTERS['rating-desc'];
-  let list = state.games.filter((g) => cat.test(g)).filter((g) => !state.genre || g.genres.includes(state.genre));
+  let list = state.games
+    .filter((g) => cat.test(g))
+    .filter((g) => !state.genre || g.genres.includes(state.genre))
+    .filter((g) => matchesExtras(g, state));
   if (!tokens.length) return list.sort(sorter);
   return list
     .map((g) => ({ g, rank: searchRank(g, tokens) }))
@@ -42,15 +26,15 @@ export function visibleGames() {
 }
 
 // Filtros no endereço (?q=war&cat=playing&genre=RPG&sort=name): o link filtrado pode ser compartilhado.
-const PARAMS = { q: 'query', cat: 'cat', genre: 'genre', sort: 'sort' };
-const DEFAULTS = { query: '', cat: 'all', genre: '', sort: 'rating-desc' };
+const PARAMS = { q: 'query', cat: 'cat', genre: 'genre', sort: 'sort', ano: 'year', decada: 'decade', nota: 'band' };
+const DEFAULTS = { query: '', cat: 'all', genre: '', sort: 'rating-desc', year: '', decade: '', band: '' };
 
 // Aplica um filtro vindo de fora (ex.: clique nas estatísticas) e leva o visitante até a lista.
 export function applyFilter(patch) {
   const section = document.getElementById('biblioteca');
   els.search.value = '';
   section.classList.remove('is-searching');
-  set({ query: '', cat: 'all', genre: '', ...patch });
+  set({ query: '', cat: 'all', genre: '', year: '', decade: '', band: '', ...patch });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   section.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   els.title.setAttribute('tabindex', '-1');
@@ -62,8 +46,11 @@ export function filtersFromUrl(games) {
   const out = {};
   const q = (p.get('q') || '').slice(0, 100);
   if (q.trim()) out.query = q;
-  if (CATEGORIES.some((c) => c.id === p.get('cat'))) out.cat = p.get('cat');
-  if (p.get('sort') in SORTERS) out.sort = p.get('sort');
+  if (availableCategories(games).some((c) => c.id === p.get('cat'))) out.cat = p.get('cat');
+  if (availableSorts(games).some(([id]) => id === p.get('sort'))) out.sort = p.get('sort');
+  if (/^\d{4}$/.test(p.get('ano') || '')) out.year = p.get('ano');
+  if (/^\d{4}$/.test(p.get('decada') || '')) out.decade = p.get('decada');
+  if (p.get('nota') in BANDS) out.band = p.get('nota');
   const genre = p.get('genre');
   if (genre && games.some((g) => g.genres.includes(genre))) out.genre = genre;
   return out;
@@ -83,14 +70,23 @@ export function syncUrl() {
 const els = {};
 let cards = new Map();
 
-function buildCard(g) {
+// Nota em anel: o arco enche conforme a nota (0 a 10). O gradiente fica definido uma vez no index.html.
+function ring(rating, i = 0) {
+  const t = document.createElement('template');
+  const pct = Math.max(0, Math.min(100, rating * 10));
+  t.innerHTML = `<span class="ring" style="--i:${i}" role="img" aria-label="Nota ${fmtRating(rating)} de 10"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="ring__track" cx="20" cy="20" r="16"/><circle class="ring__arc" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 20 20)"/></svg><b>${fmtRating(rating)}</b></span>`;
+  return t.content.firstChild;
+}
+
+function buildCard(g, i = 0) {
+  const peek = state.features.commentPreview && !!(g.comment || '').trim();
   const cover = img(g.cover_image || g.header_image, { cls: 'img-cover', fallbacks: [g.header_image] });
   const wide = img(g.header_image || g.cover_image, { cls: 'img-header', fallbacks: [g.cover_image] });
   const meta = [g.genres[0], g.release_date && yearOf(g.release_date)].filter(Boolean).join(' · ');
 
   return h(
     'a',
-    { class: 'card', href: `#/jogo/${g.id}`, dataset: { id: g.id, status: g.status } },
+    { class: `card${peek ? ' card--peek' : ''}`, href: `#/jogo/${g.id}`, dataset: { id: g.id, status: g.status } },
     h(
       'div',
       { class: 'card__media' },
@@ -101,7 +97,8 @@ function buildCard(g) {
       h('span', { class: 'card__spot' }),
       g.completed_100 && h('span', { class: 'badge badge--full' }, '100%'),
       g.is_favorite && h('span', { class: 'badge badge--fav', title: 'Favorito' }, icon('heart', 15)),
-      g.rating != null && h('span', { class: 'badge badge--rating' }, icon('star', 13), fmtRating(g.rating)),
+      g.rating != null && ring(g.rating, i),
+      peek && h('span', { class: 'card__peek' }, h('small', null, 'Meu comentário'), h('span', null, excerpt(g.comment, 130))),
     ),
     h(
       'div',
@@ -125,12 +122,13 @@ export function mountLibrary() {
     empty: document.getElementById('empty'),
     title: document.getElementById('libTitle'),
     count: document.getElementById('resultCount'),
+    pills: document.getElementById('activeFilters'),
   });
 
-  cards = new Map(state.games.map((g) => [g.id, buildCard(g)]));
+  cards = new Map(state.games.map((g, i) => [g.id, buildCard(g, i)]));
 
   els.chips.replaceChildren(
-    ...CATEGORIES.map((c) =>
+    ...availableCategories(state.games).map((c) =>
       h('button', { type: 'button', class: 'chip', dataset: { cat: c.id }, 'aria-pressed': 'false', onclick: () => set({ cat: c.id }) },
         c.label, h('span', { class: 'chip__n' }, state.games.filter(c.test).length)),
     ),
@@ -143,6 +141,24 @@ export function mountLibrary() {
     h('option', { value: '' }, 'Gênero: todos'),
     ...genres.map(([name, n]) => h('option', { value: name }, `${name} (${n})`)),
   );
+
+  els.sort.replaceChildren(...availableSorts(state.games).map(([value, label]) => h('option', { value }, label)));
+  if (!availableSorts(state.games).some(([v]) => v === state.sort)) state.sort = DEFAULTS.sort;
+
+  // "Aleatório": abre um jogo qualquer da lista atual (respeita os filtros), sem repetir o anterior.
+  els.random = document.getElementById('randomBtn');
+  let lastRandom = null;
+  els.random.addEventListener('click', () => {
+    const list = visibleGames();
+    if (!list.length) return;
+    const pool = list.length > 1 ? list.filter((g) => g.id !== lastRandom) : list;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    lastRandom = pick.id;
+    els.random.classList.remove('is-rolling');
+    void els.random.offsetWidth; // reinicia a animação do dado
+    els.random.classList.add('is-rolling');
+    openGame(pick.id, els.random);
+  });
 
   els.genre.addEventListener('change', () => set({ genre: els.genre.value }));
   els.sort.addEventListener('change', () => set({ sort: els.sort.value }));
@@ -183,6 +199,17 @@ export function mountLibrary() {
   });
 }
 
+// Ilustrações simples (traço fino, na cor de destaque) para os estados vazios.
+const EMPTY_ART = {
+  search: '<circle cx="42" cy="42" r="20" /><path d="M57 57l20 20" /><path d="M34 42h16" /><path d="M85 22v10M80 27h10" /><path d="M20 78v8M16 82h8" />',
+  shelf: '<rect x="18" y="38" width="64" height="34" rx="14" /><path d="M36 50v10M31 55h10" /><circle cx="62" cy="52" r="2.4" /><circle cx="69" cy="58" r="2.4" /><path d="M30 38l4-12h32l4 12" /><path d="M86 20v10M81 25h10" />',
+};
+function emptyArt(kind) {
+  const t = document.createElement('template');
+  t.innerHTML = `<span class="empty__art" aria-hidden="true"><svg viewBox="0 0 100 100" width="96" height="96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${EMPTY_ART[kind]}</svg></span>`;
+  return t.content.firstChild;
+}
+
 export function renderLibrary({ animate = false } = {}) {
   const list = visibleGames();
   const cat = CATEGORIES.find((c) => c.id === state.cat) || CATEGORIES[0];
@@ -192,6 +219,13 @@ export function renderLibrary({ animate = false } = {}) {
   els.sort.value = state.sort;
   els.title.textContent = cat.id === 'all' ? 'Todos os jogos' : cat.label;
   els.count.textContent = list.length === state.games.length ? `${list.length} jogos` : `${list.length} de ${state.games.length}`;
+
+  els.random.hidden = state.games.length < 2;
+  els.pills.replaceChildren(
+    ...['year', 'decade', 'band'].filter((k) => state[k]).map((k) =>
+      h('button', { type: 'button', class: 'pill-x', 'aria-label': `Remover filtro: ${extraLabel[k](state[k])}`, onclick: () => set({ [k]: '' }) }, extraLabel[k](state[k]), icon('close', 12))),
+  );
+  els.pills.hidden = !els.pills.children.length;
 
   els.games.dataset.layout = state.layout;
   document.querySelectorAll('[data-layout]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layout === state.layout)));
@@ -204,13 +238,14 @@ export function renderLibrary({ animate = false } = {}) {
   if (!list.length) {
     const filtered = state.games.length > 0;
     els.empty.replaceChildren(
+      emptyArt(filtered ? 'search' : 'shelf'),
       filtered ? 'Nenhum jogo encontrado com esses filtros.' : 'A biblioteca ainda está vazia. Adicione jogos pelo painel administrativo.',
       filtered && h('button', {
         type: 'button', class: 'btn btn--ghost empty__clear',
         onclick: () => {
           els.search.value = '';
           document.getElementById('biblioteca').classList.remove('is-searching');
-          set({ cat: 'all', genre: '', query: '' });
+          set({ cat: 'all', genre: '', query: '', year: '', decade: '', band: '' });
         },
       }, 'Limpar filtros'),
     );

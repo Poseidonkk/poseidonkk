@@ -1,6 +1,7 @@
 // Faixa de resumo e painéis de estatísticas. Tudo calculado no navegador a partir dos jogos.
 
 import { h, fmtRating, fmtHours, STATUS_LABEL } from './util.js';
+import { BANDS, bandOf, decadeOf } from './filters.js';
 
 export function renderStrip(root, games) {
   const rated = games.filter((g) => g.rating != null);
@@ -11,8 +12,11 @@ export function renderStrip(root, games) {
     [avg, 1, 'Nota média'],
     [games.filter((g) => g.completed_100).length, 0, '100% concluídos'],
   ];
+  // Itens sem dado (nota média sem nenhuma nota, 0 finalizados, 0 jogos 100%) não aparecem.
+  const shown = items.filter(([v], i) => i === 0 || (v != null && v > 0));
+  root.hidden = !games.length;
   root.replaceChildren(
-    ...items.map(([v, dec, l]) =>
+    ...shown.map(([v, dec, l]) =>
       h('div', { class: 'strip__item' },
         // data-count: o número sobe de 0 até o valor quando a faixa aparece na tela (ver scroll.js).
         h('span', { class: 'strip__value', dataset: v == null ? {} : { count: String(v), dec: String(dec) } }, v == null ? '—' : dec ? fmtRating(v) : String(v)),
@@ -67,6 +71,26 @@ export function renderInsights(section, root, games, onPick) {
     );
   }
 
+  const bandRows = Object.keys(BANDS).map((k) => [BANDS[k].label.replace('Notas de ', '').replace('Notas ', ''), games.filter((g) => bandOf(g.rating) === k).length, { band: k }]);
+  if (bandRows.some((r) => r[1] > 0)) {
+    panels.push(panel('Distribuição das notas', bars(bandRows, Math.max(...bandRows.map((r) => r[1])), onPick)));
+  }
+
+  const mostHours = games.filter((g) => g.hours_played > 0).sort((a, b) => b.hours_played - a.hours_played || b.id - a.id).slice(0, 5);
+  if (mostHours.length) {
+    panels.push(
+      panel('Mais horas jogadas',
+        h('ol', { class: 'rank' }, mostHours.map((g) => h('li', null, h('a', { href: `#/jogo/${g.id}` }, h('span', null, g.name), h('b', null, fmtHours(g.hours_played))))))),
+    );
+  }
+
+  const decades = new Map();
+  for (const g of games) { const d = decadeOf(g); if (d != null) decades.set(d, (decades.get(d) || 0) + 1); }
+  const decadeRows = [...decades].sort((a, b) => b[0] - a[0]).slice(0, 6);
+  if (decadeRows.length) {
+    panels.push(panel('Por década de lançamento', bars(decadeRows.map(([d, n]) => [`Anos ${d}`, n, { decade: String(d) }]), Math.max(...decadeRows.map((r) => r[1])), onPick)));
+  }
+
   const hours = games.reduce((s, g) => s + (g.hours_played || 0), 0);
   const years = new Map();
   for (const g of games) if (g.finished_at) years.set(g.finished_at.slice(0, 4), (years.get(g.finished_at.slice(0, 4)) || 0) + 1);
@@ -75,7 +99,7 @@ export function renderInsights(section, root, games, onPick) {
     panels.push(
       panel('Tempo e conclusões',
         hours > 0 && h('p', { class: 'big' }, fmtHours(hours).replace(' h', ''), h('small', null, ' horas jogadas')),
-        yearRows.length > 0 && bars(yearRows.map(([y, n]) => [`Concluídos em ${y}`, n]), Math.max(...yearRows.map((r) => r[1])))),
+        yearRows.length > 0 && bars(yearRows.map(([y, n]) => [`Concluídos em ${y}`, n, { year: y }]), Math.max(...yearRows.map((r) => r[1])), onPick)),
     );
   }
 

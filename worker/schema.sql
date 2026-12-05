@@ -41,3 +41,16 @@ CREATE TABLE IF NOT EXISTS game_genres (
   genre_id INTEGER NOT NULL REFERENCES genres(id) ON DELETE CASCADE,
   PRIMARY KEY (game_id, genre_id)
 );
+
+-- Configurações do site (redes sociais e recursos) e contador de visitas.
+-- O Worker também cria estas tabelas sozinho na primeira vez que as usa.
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS visits (
+  day     TEXT PRIMARY KEY,           -- AAAA-MM-DD (horário de Brasília)
+  views   INTEGER NOT NULL DEFAULT 0,
+  uniques INTEGER NOT NULL DEFAULT 0
+);

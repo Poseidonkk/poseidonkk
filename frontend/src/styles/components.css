@@ -45,7 +45,6 @@
   border-radius: var(--radius-pill); background: var(--media-glass); color: var(--on-media); font-size: 0.75rem; font-weight: 600;
 }
 .badge svg { flex: none; }
-.badge--rating { left: 10px; bottom: 10px; min-height: 1.875rem; font-size: 0.8125rem; padding: 0 11px; }
 .badge--full { left: 10px; top: 10px; color: var(--cyan); }
 .badge--fav { right: 10px; top: 10px; width: 30px; height: 30px; padding: 0; justify-content: center; }
 

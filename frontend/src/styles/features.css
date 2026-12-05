@@ -1,0 +1,166 @@
+/* ---------- Novidades: nota em anel, prévia do comentário, aleatório, filtros, redes, cor, topo ---------- */
+.rand[hidden], .active-filters[hidden], .socials[hidden], .accent[hidden] { display: none !important; }
+
+/* Nota em anel sobre a capa. O arco enche conforme a nota; um brilho cruza o anel na entrada e ao passar o mouse. */
+.ring {
+  position: absolute; z-index: 1; left: 10px; bottom: 10px; width: 46px; height: 46px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--media-glass); overflow: hidden; isolation: isolate;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: box-shadow 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+.ring svg { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); }
+.ring__track { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 3.6; }
+.ring__arc { fill: none; stroke: url(#pkRing); stroke-width: 3.6; stroke-linecap: round; }
+.ring b { position: relative; font: 700 0.8125rem/1 var(--font-display); letter-spacing: -0.02em; color: var(--on-media); font-variant-numeric: tabular-nums; }
+.ring::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.6) 50%, transparent 65%);
+}
+.games.is-entering .ring__arc { animation: ring-fill 760ms var(--ease-out) calc(min(var(--i, 0), 7) * 40ms + 260ms) backwards; }
+.games.is-entering .ring::after { animation: ring-sheen 1100ms ease-in-out calc(min(var(--i, 0), 7) * 40ms + 900ms) 1; }
+@keyframes ring-fill { from { stroke-dasharray: 0 100; } }
+@keyframes ring-sheen { 0% { opacity: 1; transform: translateX(-110%); } 100% { opacity: 1; transform: translateX(110%); } }
+.games[data-layout='list'] .ring { width: 40px; height: 40px; }
+.games[data-layout='list'] .ring b { font-size: 0.75rem; }
+
+/* Prévia do comentário: só com mouse, só nos cards verticais. Fica acima do anel, que continua visível. */
+.card__peek {
+  position: absolute; z-index: 1; left: 8px; right: 8px; bottom: 64px; padding: 10px 12px; border-radius: 12px;
+  background: rgba(4, 8, 16, 0.84); color: var(--on-media); font-size: 0.75rem; line-height: 1.45; pointer-events: none;
+  display: none; flex-direction: column; gap: 4px; opacity: 0; transform: translateY(10px);
+  transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-out);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); backdrop-filter: blur(6px);
+}
+.card__peek small { font-size: 0.625rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cyan); }
+.card__peek span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+@media (hover: hover) and (pointer: fine) {
+  .games[data-layout='grid'] .card__peek { display: flex; }
+  .games[data-layout='grid'] .card:hover .card__peek, .games[data-layout='grid'] .card:focus-visible .card__peek { opacity: 1; transform: none; transition-delay: 90ms; }
+}
+
+/* Brilho do card ao passar o mouse: aro e halo na cor de destaque, e o anel acende junto. */
+@media (hover: hover) and (pointer: fine) {
+  .games[data-layout='grid'] .card:hover .card__media {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent), var(--shadow-lift), 0 0 36px var(--accent-glow);
+  }
+  .card:hover .ring { transform: scale(1.06); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 0 16px var(--accent-glow); }
+  .card:hover .ring::after { animation: ring-sheen 900ms ease-in-out 1; }
+  .games[data-layout='list'] .card:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), var(--shadow-lift), 0 0 30px var(--accent-glow); }
+}
+
+/* Botão Aleatório */
+.rand {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 2.5rem; padding: 0 16px; border: 0; border-radius: var(--radius-s);
+  background: var(--surface); color: var(--text); font-size: 0.875rem; font-weight: 500; box-shadow: 0 0 0 1px var(--line);
+  transition: box-shadow var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out), background-color var(--dur-hover) var(--ease-out);
+}
+.rand svg { color: var(--highlight); }
+.rand:active { transform: scale(0.96); }
+.rand.is-rolling svg { animation: dice-roll 620ms var(--ease-out); }
+@keyframes dice-roll { 0% { transform: rotate(0) scale(1); } 40% { transform: rotate(200deg) scale(1.25); } 100% { transform: rotate(360deg) scale(1); } }
+@media (hover: hover) and (pointer: fine) { .rand:hover { background: var(--surface-2); box-shadow: 0 0 0 1px var(--accent), 0 0 18px var(--accent-glow); } }
+
+/* Filtros ativos vindos das estatísticas (ano, década, faixa de nota) */
+.active-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill-x {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 2rem; padding: 0 12px 0 14px; border: 0; border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--text); font-size: 0.8125rem; font-weight: 500;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-hover) var(--ease-out);
+}
+.pill-x svg { opacity: 0.7; }
+.pill-x:active { transform: scale(0.96); }
+@media (hover: hover) and (pointer: fine) { .pill-x:hover { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); } .pill-x:hover svg { opacity: 1; } }
+
+/* Ilustração do estado vazio */
+.empty__art { display: block; width: 96px; margin: 0 auto 16px; color: var(--highlight); opacity: 0.85; animation: empty-float 4.2s ease-in-out infinite; }
+.empty__art svg { display: block; }
+@keyframes empty-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+/* Modal: anterior/seguinte, contador, banner arrastável e copiar link */
+.modal__banner { user-select: none; -webkit-user-select: none; }
+.modal__banner img { pointer-events: none; -webkit-user-drag: none; }
+.modal__banner .art, .modal__banner img { transition: transform 300ms var(--ease-out); will-change: transform; }
+@media (hover: hover) and (pointer: fine) { .modal__banner { cursor: grab; } .modal__banner.is-grabbing { cursor: grabbing; } }
+.modal__nav {
+  position: absolute; z-index: 2; top: 104px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--radius-pill);
+  background: var(--media-glass); color: var(--on-media); backdrop-filter: blur(6px);
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-hover) var(--ease-out), opacity var(--dur-hover);
+}
+.modal__nav--prev { left: 20px; }
+.modal__nav--next { right: 20px; }
+.modal__nav:active { transform: scale(0.92); }
+@media (hover: hover) and (pointer: fine) { .modal__nav:hover { background: var(--accent); color: var(--accent-fg); } }
+.modal__count {
+  position: absolute; z-index: 2; top: 28px; left: 20px; padding: 5px 12px; border-radius: var(--radius-pill);
+  background: var(--media-glass); color: var(--on-media); font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.btn--soft { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); min-height: 2.75rem; font-size: 0.875rem; }
+.btn--soft.is-done { color: var(--highlight); box-shadow: inset 0 0 0 1px var(--highlight); }
+@media (hover: hover) and (pointer: fine) { .btn--soft:hover { box-shadow: inset 0 0 0 1px var(--accent), 0 0 18px var(--accent-glow); } }
+@media (max-width: 720px) {
+  .modal__nav { top: 62px; width: 36px; height: 36px; }
+  .modal__nav--prev { left: 10px; }
+  .modal__nav--next { right: 10px; }
+  .modal__count { top: 18px; left: 12px; }
+  .modal__side { flex-wrap: wrap; }
+  .modal__side .btn--soft { flex: 1 1 100%; order: 3; }
+}
+
+/* Redes sociais no rodapé */
+.socials { display: flex; flex-wrap: wrap; gap: 8px; }
+.social {
+  min-width: 40px; height: 40px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border-radius: var(--radius-pill); background: var(--surface); color: var(--text-2); font-size: 0.8125rem; font-weight: 500;
+  box-shadow: 0 0 0 1px var(--line); transition: color var(--dur-hover), box-shadow var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out), background-color var(--dur-hover);
+}
+.social:active { transform: scale(0.94); }
+@media (hover: hover) and (pointer: fine) { .social:hover { color: var(--text); background: var(--surface-2); box-shadow: 0 0 0 1px var(--accent), 0 0 16px var(--accent-glow); } }
+
+/* Seletor de cor de destaque */
+.accent { position: relative; }
+.accent__btn {
+  position: relative; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--radius-pill);
+  background: var(--surface); color: var(--muted); box-shadow: 0 0 0 1px var(--line);
+  transition: color var(--dur-hover), box-shadow var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+.accent__btn:active { transform: scale(0.94); }
+.accent__dot { position: absolute; right: 8px; bottom: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--sw, var(--accent)); box-shadow: 0 0 0 2px var(--surface); }
+.accent.is-open .accent__btn { color: var(--text); box-shadow: 0 0 0 1px var(--accent), 0 0 18px var(--accent-glow); }
+@media (hover: hover) and (pointer: fine) { .accent__btn:hover { color: var(--text); } }
+.accent__pop {
+  position: absolute; z-index: 30; top: calc(100% + 10px); right: 0; width: 244px; padding: 16px; border-radius: 20px;
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), 0 24px 56px rgba(0, 0, 0, 0.5), 0 0 40px var(--accent-glow);
+  opacity: 0; visibility: hidden; transform: translateY(-6px) scale(0.97); transform-origin: top right;
+  transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out), visibility 0s linear 220ms;
+}
+/* Ponte invisível: o mouse pode ir do botão até o painel sem fechar. */
+.accent__pop::before { content: ''; position: absolute; left: 0; right: 0; top: -12px; height: 12px; }
+.accent.is-open .accent__pop { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.accent__title { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--highlight); margin-bottom: 12px; }
+.accent__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.swatch {
+  position: relative; aspect-ratio: 1; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--sw); color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); transition: transform var(--dur-press) var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+.swatch svg { opacity: 0; transform: scale(0.5); transition: opacity 160ms var(--ease-out), transform 200ms var(--ease-out); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)); }
+.swatch[aria-checked='true'] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--sw); }
+.swatch[aria-checked='true'] svg { opacity: 1; transform: none; }
+.swatch:active { transform: scale(0.92); }
+@media (hover: hover) and (pointer: fine) { .swatch:hover { transform: scale(1.1); } }
+.accent__name { display: block; margin-top: 14px; font-size: 0.8125rem; color: var(--text-2); }
+@media (max-width: 720px) { .accent__pop { right: auto; left: 0; transform-origin: top left; } }
+
+/* Voltar ao topo: some quando a página está no início e fica translúcido quando parada. */
+.totop {
+  position: fixed; z-index: 25; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); width: 48px; height: 48px;
+  display: grid; place-items: center; border: 0; border-radius: var(--radius-pill); background: var(--accent); color: var(--accent-fg);
+  box-shadow: 0 8px 26px var(--accent-glow); opacity: 0; transform: translateY(12px) scale(0.9); pointer-events: none; visibility: hidden;
+  transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out), visibility 0s linear 320ms, box-shadow 200ms var(--ease-out);
+}
+.totop.is-visible { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }
+.totop.is-visible.is-idle { opacity: 0.32; transition-duration: 900ms; }
+.totop:active { transform: scale(0.92); }
+@media (hover: hover) and (pointer: fine) { .totop.is-visible:hover { opacity: 1; box-shadow: 0 10px 34px var(--accent-glow); transform: translateY(-2px); } }
+html:has(dialog.modal[open]) .totop { opacity: 0; pointer-events: none; }
+@media (max-width: 720px) { .totop { width: 44px; height: 44px; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); } }

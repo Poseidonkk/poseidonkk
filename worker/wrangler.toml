@@ -27,6 +27,8 @@ crons = ["0 6 * * *"]
 ADMIN_GITHUB_LOGIN = "Poseidonkk"          # <<< EDITAR
 # Endereço do site público, sem barra no final. Mais de um? Separe por vírgula.
 ALLOWED_ORIGINS = "https://poseidonkk.github.io"  # <<< EDITAR
+# Endereço completo da página inicial do site (usado nos links de compartilhamento de jogos).
+SITE_URL = "https://poseidonkk.github.io/poseidonkk/"  # <<< EDITAR
 # Client ID do OAuth App criado no GitHub (não é segredo).
 GITHUB_CLIENT_ID = "Ov23litjAUvcIMj4B3QC"                              # <<< EDITAR
 # Seu SteamID de 64 bits (17 dígitos), opcional: usado para buscar horas jogadas.

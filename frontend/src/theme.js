@@ -19,6 +19,7 @@ export function initTheme() {
     // No tema claro a logo sem brilho fica mais nítida.
     logo.src = theme === 'light' ? './logo-flat.png' : './logo.png';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme]);
+    window.dispatchEvent(new Event('pk-theme')); // o seletor de cor reaplica as variáveis do novo tema
   };
 
   apply(document.documentElement.dataset.theme || 'dark');
