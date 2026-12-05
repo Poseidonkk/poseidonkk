@@ -1,7 +1,7 @@
 /* ---------- Modal de detalhes ---------- */
 .modal {
   padding: 0; border: 0; width: min(1040px, calc(100vw - 48px)); max-width: none; max-height: calc(100dvh - 48px);
-  overflow: auto; overscroll-behavior: contain; border-radius: 28px; background: var(--surface); color: var(--text);
+  overflow: auto; overflow-x: hidden; overscroll-behavior: contain; border-radius: 28px; background: var(--surface); color: var(--text);
   box-shadow: 0 0 0 1px var(--line-strong), 0 0 120px rgba(47, 123, 255, 0.22), 0 60px 120px rgba(0, 0, 0, 0.6);
   opacity: 0; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(0.9);
   transition: opacity 180ms var(--ease-out), transform 260ms var(--ease-out);

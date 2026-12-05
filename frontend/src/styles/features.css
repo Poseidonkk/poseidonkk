@@ -176,3 +176,8 @@ html:has(dialog.modal[open]) .totop { opacity: 0; pointer-events: none; }
 .reqs dt:first-child { margin-top: 0; }
 .reqs dd { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
 @media (max-width: 720px) { .reqs--2 { grid-template-columns: 1fr; } }
+
+/* Durante o arrasto lateral: sem seleção de texto, sem barra de rolagem lateral e sem menu de toque longo */
+.modal.is-swiping, .modal.is-swiping * { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.modal__banner, .modal__banner > * { max-width: 100%; }
+.modal__main { will-change: auto; }

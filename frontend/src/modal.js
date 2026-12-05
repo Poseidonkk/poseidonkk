@@ -102,7 +102,7 @@ function buildContent(g) {
     'div',
     { class: 'modal__banner' },
     artEl(g),
-    img(heroSrc(g), { fallbacks: [g.header_image, g.cover_image] }),
+    img(heroSrc(g), { fallbacks: [g.header_image, g.cover_image], eager: true }),
     h('span', { class: 'modal__grab', 'aria-hidden': 'true' }),
     many && navButton(-1),
     many && navButton(1),
@@ -110,7 +110,7 @@ function buildContent(g) {
     h('button', { type: 'button', class: 'modal__close', 'aria-label': 'Fechar', onclick: requestClose }, icon('close', 18)),
   );
 
-  const cover = h('div', { class: 'modal__cover' }, artEl(g), img(g.cover_image || g.header_image, { fallbacks: [g.header_image] }));
+  const cover = h('div', { class: 'modal__cover' }, artEl(g), img(g.cover_image || g.header_image, { fallbacks: [g.header_image], eager: true }));
 
   const statusLine = [STATUS_LABEL[g.status], g.completed_100 && '100%', g.is_favorite && 'Favorito'].filter(Boolean).join(' · ');
   const byline = [g.developer, g.publisher && g.publisher !== g.developer ? g.publisher : null, g.release_date && fmtDate(g.release_date)]
@@ -192,25 +192,61 @@ function show(id, dir = 0) {
   }
   lastOrigin = null;
   if (dir && !prefersReducedMotion()) slideIn(dir);
+  preloadNeighbors();
 }
 
 // Entrada lateral do conteúdo ao trocar de jogo (dir 1 = veio da direita).
 function slideIn(dir) {
-  const from = `translateX(${dir * 44}px)`;
-  const opts = { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' };
+  const from = `translate3d(${dir * 44}px, 0, 0)`;
+  const opts = { duration: 240, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' };
   dlg.querySelector('.modal__main')?.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], opts);
+  // Banner: só um leve deslocamento, dentro da área (a imagem não sai do quadro).
   dlg.querySelectorAll('.modal__banner > img, .modal__banner > .art').forEach((el) =>
-    el.animate([{ opacity: 0.2, transform: `translateX(${dir * 70}px) scale(1.08)` }, { opacity: 1, transform: 'none' }], opts));
+    el.animate([{ opacity: 0.35, transform: `translate3d(${dir * 18}px, 0, 0) scale(1.06)` }, { opacity: 1, transform: 'none' }], opts));
+}
+
+// Imagens dos vizinhos já baixadas e decodificadas: a troca não espera rede nem decodificação.
+const warm = [];
+function preloadNeighbors() {
+  const { list, i } = siblings();
+  warm.length = 0;
+  if (list.length < 2) return;
+  for (const k of [1, -1]) {
+    const g = list[(i + k + list.length) % list.length];
+    for (const src of [heroSrc(g), g.cover_image || g.header_image]) {
+      if (!src) continue;
+      const im = new Image();
+      im.referrerPolicy = 'no-referrer';
+      im.src = src;
+      im.decode?.().catch(() => {});
+      warm.push(im);
+    }
+  }
 }
 
 // Vai para o jogo anterior (-1) ou seguinte (1) da lista atual, dando a volta nas pontas.
-function go(dir) {
+// A saída continua de onde o dedo/mouse soltou (offset) e só depois entra o novo jogo: sem salto e sem tranco.
+let navigating = false;
+async function go(dir, offset = 0) {
   const { list, i } = siblings();
-  if (list.length < 2 || dlg.classList.contains('is-closing')) return;
-  const next = list[(i + dir + list.length) % list.length];
-  // replaceState não cria outra entrada no histórico: "voltar" continua fechando o modal.
-  history.replaceState(null, '', `${location.pathname}${location.search}#/jogo/${next.id}`);
-  show(next.id, dir);
+  if (navigating || list.length < 2 || dlg.classList.contains('is-closing')) return;
+  navigating = true;
+  try {
+    const main = dlg.querySelector('.modal__main');
+    if (main && !prefersReducedMotion()) {
+      const out = main.animate(
+        [{ transform: `translate3d(${offset}px, 0, 0)`, opacity: 1 - Math.min(Math.abs(offset) / 500, 0.4) }, { transform: `translate3d(${-dir * 56}px, 0, 0)`, opacity: 0 }],
+        { duration: 150, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' },
+      );
+      await out.finished.catch(() => {});
+    }
+    const next = list[(i + dir + list.length) % list.length];
+    // replaceState não cria outra entrada no histórico: "voltar" continua fechando o modal.
+    history.replaceState(null, '', `${location.pathname}${location.search}#/jogo/${next.id}`);
+    show(next.id, dir);
+  } finally {
+    navigating = false;
+  }
 }
 
 function hide(immediate = false) {
@@ -327,11 +363,26 @@ const SWIPE_DISTANCE = 60;
 
 function initNavGestures() {
   // Toque: arrasto horizontal em qualquer parte do modal (o vertical continua sendo rolar/fechar).
-  let sx = 0, sy = 0, mode = '', dx = 0;
+  // O conteúdo acompanha o dedo com resistência (no máximo ~110 px), sem rolagem lateral e sem selecionar texto.
+  let sx = 0, sy = 0, mode = '', dx = 0, frame = 0;
   const main = () => dlg.querySelector('.modal__main');
+  const resist = (d) => Math.sign(d) * Math.min(Math.abs(d) * 0.5, 110);
+  const paint = () => {
+    frame = 0;
+    const el = main();
+    if (!el || mode !== 'x') return;
+    const off = resist(dx);
+    el.style.transform = `translate3d(${off}px, 0, 0)`;
+    el.style.opacity = String(1 - Math.min(Math.abs(off) / 300, 0.35));
+  };
+  const clean = (el) => {
+    dlg.classList.remove('is-swiping');
+    if (!el) return;
+    ['transition', 'transform', 'opacity', 'will-change'].forEach((p) => el.style.removeProperty(p));
+  };
   dlg.addEventListener('touchstart', (e) => {
     mode = ''; dx = 0;
-    if (e.touches.length !== 1 || siblings().list.length < 2) return;
+    if (e.touches.length !== 1 || navigating || siblings().list.length < 2) return;
     sx = e.touches[0].clientX; sy = e.touches[0].clientY; mode = 'wait';
   }, { passive: true });
   dlg.addEventListener('touchmove', (e) => {
@@ -339,25 +390,36 @@ function initNavGestures() {
     dx = e.touches[0].clientX - sx;
     const dy = e.touches[0].clientY - sy;
     if (mode === 'wait') {
-      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
-      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.3) mode = 'x';
-      else { mode = ''; return; }
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        mode = 'x';
+        dlg.classList.add('is-swiping');
+        getSelection()?.removeAllRanges();
+        const el = main();
+        if (el) { el.style.transition = 'none'; el.style.willChange = 'transform, opacity'; }
+      } else { mode = ''; return; }
     }
-    if (mode === 'x' && main()) {
-      main().style.transition = 'none';
-      main().style.transform = `translateX(${dx * 0.45}px)`;
-      main().style.opacity = String(1 - Math.min(Math.abs(dx) / 500, 0.4));
-    }
+    if (mode === 'x' && !frame) frame = requestAnimationFrame(paint);
   }, { passive: true });
   const endTouch = (e) => {
     const was = mode; mode = '';
+    cancelAnimationFrame(frame); frame = 0;
     if (was !== 'x') return;
     const el = main();
-    if (el) { el.style.removeProperty('transition'); el.style.removeProperty('transform'); el.style.removeProperty('opacity'); }
-    if (e.type === 'touchend' && Math.abs(dx) > SWIPE_DISTANCE) go(dx < 0 ? 1 : -1);
+    const off = resist(dx);
+    if (e.type === 'touchend' && Math.abs(dx) > SWIPE_DISTANCE) {
+      clean(el); // a animação de saída começa exatamente de onde o dedo soltou
+      go(dx < 0 ? 1 : -1, off);
+    } else if (el) {
+      el.style.transition = 'transform 220ms cubic-bezier(0.23, 1, 0.32, 1), opacity 220ms';
+      el.style.transform = 'translate3d(0, 0, 0)';
+      el.style.opacity = '1';
+      setTimeout(() => clean(el), 240);
+    } else clean(el);
   };
   dlg.addEventListener('touchend', endTouch);
   dlg.addEventListener('touchcancel', endTouch);
+  dlg.addEventListener('selectstart', (e) => { if (mode === 'x') e.preventDefault(); });
 
   // Mouse: arrastar a imagem grande do topo (o texto do banner não é selecionável, então o arrasto não seleciona nada).
   let down = null, mdx = 0, moved = false;
@@ -373,7 +435,9 @@ function initNavGestures() {
     if (down == null) return;
     mdx = e.clientX - down;
     if (Math.abs(mdx) > 4) moved = true;
-    layers().forEach((el) => { el.style.transition = 'none'; el.style.transform = `translateX(${mdx * 0.35}px) scale(1.04)`; });
+    // A imagem só dá um leve puxão (no máximo 22 px) e fica dentro do banner; o arrasto longo só decide a troca.
+    const pull = Math.sign(mdx) * Math.min(Math.abs(mdx) * 0.12, 22);
+    layers().forEach((el) => { el.style.transition = 'none'; el.style.transform = `translate3d(${pull}px, 0, 0) scale(1.06)`; });
   });
   const endMouse = (e) => {
     if (down == null) return;
