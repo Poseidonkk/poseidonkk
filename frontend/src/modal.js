@@ -12,6 +12,7 @@ let dlg;
 let lastOrigin = null;
 let openedByClick = false;
 let closeTimer = 0;
+let dismissed = false; // o arrasto para baixo já tirou o modal da tela: fecha sem repetir a animação
 let currentId = null;
 const BASE_TITLE = document.title;
 
@@ -139,6 +140,7 @@ function show(id, dir = 0) {
     return hide(true);
   }
   clearTimeout(closeTimer);
+  dismissed = false;
   resetDrag();
   dlg.classList.remove('is-closing');
   currentId = id; // antes de montar: os botões anterior/seguinte dependem do jogo atual
@@ -189,7 +191,8 @@ function hide(immediate = false) {
   document.title = BASE_TITLE;
   if (!dlg.open) return;
   dlg.classList.remove('is-open');
-  if (immediate || prefersReducedMotion()) {
+  if (immediate || dismissed || prefersReducedMotion()) {
+    dismissed = false;
     dlg.close();
     resetDrag();
     return;
@@ -264,7 +267,7 @@ function initSwipeToClose() {
     speed = (t.clientY - lastY) / dt;
     lastY = t.clientY; lastT = e.timeStamp;
     // Resistência leve: o modal acompanha o dedo, com um pouco de atraso.
-    dlg.style.transform = `translateY(${Math.max(0, dy) * 0.9}px)`;
+    dlg.style.transform = `translate3d(0, ${Math.max(0, dy) * 0.9}px, 0)`;
   }, { passive: false });
 
   const end = (e) => {
@@ -281,10 +284,11 @@ function initSwipeToClose() {
       dlg.style.removeProperty('transform');
       return;
     }
-    const ms = prefersReducedMotion() ? 0 : 200;
-    dlg.style.transition = `transform ${ms}ms var(--ease-out), opacity ${ms}ms var(--ease-out)`;
-    dlg.style.transform = 'translateY(100%)';
-    dlg.style.opacity = '0';
+    // Continua de onde o dedo soltou até fora da tela, só com transform (sem fade), e fecha de vez ao terminar.
+    const ms = prefersReducedMotion() ? 0 : 210;
+    dlg.style.transition = `transform ${ms}ms cubic-bezier(0.32, 0.72, 0, 1)`;
+    dlg.style.transform = 'translate3d(0, 100%, 0)';
+    dismissed = true;
     setTimeout(requestClose, ms);
   };
   dlg.addEventListener('touchend', end);
