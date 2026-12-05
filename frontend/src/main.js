@@ -10,6 +10,7 @@ import { initScrollEffects, initFooterMark } from './scroll.js';
 import { renderSocials } from './socials.js';
 import { initAccent } from './accent.js';
 import { initToTop } from './totop.js';
+import { initMobileNav } from './menu.js';
 import { trackVisit } from './track.js';
 
 const NOTICES = {
@@ -45,8 +46,9 @@ async function start() {
   state.socials = settings.socials;
   setModalList(visibleGames);
   initAccent(settings.features.accentPicker);
-  renderSocials(document.getElementById('socials'), settings.socials);
+  renderSocials([document.getElementById('socials'), document.getElementById('socialsTop')], settings.socials);
   initToTop();
+  initMobileNav();
   trackVisit();
   Object.assign(state, filtersFromUrl(games));
   document.getElementById('skeleton')?.remove();

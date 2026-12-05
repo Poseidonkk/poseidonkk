@@ -35,20 +35,20 @@ function glyph(network) {
   return t.content.firstChild;
 }
 
-export function renderSocials(root, socials) {
+export function renderSocials(roots, socials) {
+  const targets = [].concat(roots).filter(Boolean);
   const list = (Array.isArray(socials) ? socials : []).filter((s) => s && GLYPHS[s.network] && /^https?:\/\//i.test(s.url || ''));
-  root.replaceChildren();
-  root.hidden = list.length === 0;
-  const navLink = document.getElementById('navSocials'); // o atalho "Redes" do cabeçalho só existe se houver links
-  if (navLink) navLink.hidden = list.length === 0;
-  if (!list.length) return;
+  // Atalhos "Redes" (cabeçalho, menu do celular) e a faixa do topo só existem se houver links.
+  document.querySelectorAll('[data-needs-socials]').forEach((el) => { el.hidden = list.length === 0; });
   const sameCount = {};
   for (const s of list) sameCount[s.network] = (sameCount[s.network] || 0) + 1;
-  root.append(
-    ...list.map((s) => {
-      const name = s.label || NAMES[s.network];
-      const title = sameCount[s.network] > 1 && !s.label ? `${name} (${new URL(s.url).pathname.replace(/\/$/, '') || new URL(s.url).host})` : name;
-      return h('a', { class: 'social', href: s.url, target: '_blank', rel: 'noopener noreferrer me', 'aria-label': title, title }, glyph(s.network), s.label && h('span', null, s.label));
-    }),
-  );
+  const make = () => list.map((s) => {
+    const name = s.label || NAMES[s.network];
+    const title = sameCount[s.network] > 1 && !s.label ? `${name} (${new URL(s.url).pathname.replace(/\/$/, '') || new URL(s.url).host})` : name;
+    return h('a', { class: 'social', href: s.url, target: '_blank', rel: 'noopener noreferrer me', 'aria-label': title, title }, glyph(s.network), s.label && h('span', null, s.label));
+  });
+  for (const root of targets) {
+    root.replaceChildren(...make());
+    root.hidden = list.length === 0;
+  }
 }

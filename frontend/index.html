@@ -63,10 +63,14 @@
         <span class="brand__txt"><b>Poseidonkk</b><small>Game Library</small></span>
       </a>
 
+      <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobileNav">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="menu-btn__a" d="M4 7h16"/><path class="menu-btn__b" d="M4 12h16"/><path class="menu-btn__c" d="M4 17h16"/></svg>
+      </button>
+
       <nav class="nav" aria-label="Seções">
         <a href="#biblioteca">Biblioteca</a>
         <a href="#estatisticas">Estatísticas</a>
-        <a href="#socials" id="navSocials" hidden>Redes</a>
+        <a href="#socials" id="navSocials" data-needs-socials hidden>Redes</a>
       </nav>
 
       <div class="tools">
@@ -106,12 +110,22 @@
         </div>
       </div>
     </div>
+    <nav class="mnav" id="mobileNav" aria-label="Seções" hidden>
+      <a href="#biblioteca">Biblioteca</a>
+      <a href="#estatisticas">Estatísticas</a>
+      <a href="#socials" data-needs-socials hidden>Redes</a>
+    </nav>
   </header>
 
   <main>
     <h1 class="sr">Poseidonkk, minha biblioteca de jogos</h1>
     <div class="wrap"><p class="notice" id="notice" role="status" hidden></p></div>
     <noscript><div class="wrap"><p class="notice">Este site precisa de JavaScript para mostrar a biblioteca. Ative o JavaScript no navegador e recarregue a página.</p></div></noscript>
+
+    <div class="wrap socials-top" id="socialsTopWrap" data-needs-socials hidden>
+      <span class="socials-top__label">Me acompanhe</span>
+      <div class="socials socials--top" id="socialsTop" role="list"></div>
+    </div>
 
     <section class="wrap skeleton" id="skeleton" role="status" aria-label="Carregando a biblioteca">
       <div class="skeleton__hero"></div>
