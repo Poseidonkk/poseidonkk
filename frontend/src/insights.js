@@ -1,7 +1,7 @@
 // Faixa de resumo e painéis de estatísticas. Tudo calculado no navegador a partir dos jogos.
 
 import { h, fmtRating, fmtHours, STATUS_LABEL } from './util.js';
-import { BANDS, bandOf, decadeOf } from './filters.js';
+import { BANDS, BAND_ORDER, bandOf, decadeOf } from './filters.js';
 
 export function renderStrip(root, games) {
   const rated = games.filter((g) => g.rating != null);
@@ -71,7 +71,7 @@ export function renderInsights(section, root, games, onPick) {
     );
   }
 
-  const bandRows = Object.keys(BANDS).map((k) => [BANDS[k].label.replace('Notas de ', '').replace('Notas ', ''), games.filter((g) => bandOf(g.rating) === k).length, { band: k }]);
+  const bandRows = BAND_ORDER.map((k) => [BANDS[k].label.replace('Notas de ', '').replace('Notas ', ''), games.filter((g) => bandOf(g.rating) === k).length, { band: k }]);
   if (bandRows.some((r) => r[1] > 0)) {
     panels.push(panel('Distribuição das notas', bars(bandRows, Math.max(...bandRows.map((r) => r[1])), onPick)));
   }

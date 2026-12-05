@@ -56,3 +56,9 @@ test('matchesExtras combina os três filtros', () => {
   assert.ok(!matchesExtras(x, { band: '8' }));
   assert.ok(!matchesExtras(g(), { band: '9' }));
 });
+
+test('faixas de nota ficam na ordem da maior para a menor', async () => {
+  const { BAND_ORDER, BANDS } = await import('../src/filters.js');
+  assert.deepEqual(BAND_ORDER, ['9', '8', '7', 'low']);
+  assert.deepEqual([...BAND_ORDER].sort(), [...Object.keys(BANDS)].sort());
+});

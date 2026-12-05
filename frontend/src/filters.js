@@ -51,7 +51,10 @@ export const BANDS = {
   low: { label: 'Notas abaixo de 7', test: (r) => r < 7 },
 };
 
-export const bandOf = (rating) => (rating == null ? null : Object.keys(BANDS).find((k) => BANDS[k].test(rating)) || null);
+// Ordem de exibição fixa: do maior para o menor. (Object.keys põe chaves numéricas em ordem crescente, por isso a lista explícita.)
+export const BAND_ORDER = ['9', '8', '7', 'low'];
+
+export const bandOf = (rating) => (rating == null ? null : BAND_ORDER.find((k) => BANDS[k].test(rating)) || null);
 export const decadeOf = (g) => {
   const y = Number(String(g.release_date || '').slice(0, 4));
   return Number.isFinite(y) && y > 0 ? Math.floor(y / 10) * 10 : null;
