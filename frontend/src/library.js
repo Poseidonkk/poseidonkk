@@ -113,17 +113,20 @@ function labels(g) {
   return h('span', { class: 'card__labels' }, tags.slice(0, 2).map((t) => h('i', null, t)), tags.length > 2 && h('i', { class: 'more' }, `+${tags.length - 2}`));
 }
 
-function buildCard(g, i = 0) {
-  const peek = featureOn('commentPreview') && !!(g.comment || '').trim();
+// Card único para biblioteca e lista de desejos (mesmas imagens, mesmo carregamento, mesmos layouts e efeitos).
+// Desejo: sem nota/anel, sem comentário, com o selo "Desejo".
+export function buildCard(g, i = 0) {
+  const wish = g.status === 'wishlist';
+  const peek = !wish && featureOn('commentPreview') && !!(g.comment || '').trim();
   const cover = img(g.cover_image || g.header_image, { cls: 'img-cover', fallbacks: [g.header_image], w: 320, sizes: '(max-width: 520px) 46vw, 320px' });
   const wide = img(g.header_image || g.cover_image, { cls: 'img-header', fallbacks: [g.cover_image], w: 360, sizes: '360px' });
   const meta = [g.genres[0], g.release_date && yearOf(g.release_date)].filter(Boolean).join(' · ');
 
   return h(
     'a',
-    { class: `card${peek ? ' card--peek' : ''}`, href: `#/jogo/${g.id}`, dataset: { id: g.id, status: g.status },
+    { class: `card${peek ? ' card--peek' : ''}${wish ? ' card--wish' : ''}`, href: `#/jogo/${g.id}`, dataset: { id: g.id, status: g.status },
       // Nome completo para leitores de tela (no layout "só capas" o texto do card fica escondido).
-      'aria-label': [g.name, g.rating != null ? `nota ${fmtRating(g.rating)}` : 'sem nota', STATUS_LABEL[g.status], g.is_favorite && 'favorito', g.completed_100 && '100% concluído'].filter(Boolean).join(', ') },
+      'aria-label': [g.name, wish ? 'na lista de desejos' : g.rating != null ? `nota ${fmtRating(g.rating)}` : 'sem nota', !wish && STATUS_LABEL[g.status], g.is_favorite && 'favorito', g.completed_100 && '100% concluído'].filter(Boolean).join(', ') },
     h(
       'div',
       { class: 'card__media' },
@@ -134,7 +137,7 @@ function buildCard(g, i = 0) {
       h('span', { class: 'card__spot' }),
       g.completed_100 && h('span', { class: 'badge badge--full' }, '100%'),
       g.is_favorite && h('span', { class: 'badge badge--fav', title: 'Favorito' }, icon('heart', 15)),
-      g.rating != null ? ring(g.rating, i) : ringEmpty(),
+      wish ? h('span', { class: 'badge badge--wish', title: 'Na lista de desejos' }, icon('gift', 14), 'Desejo') : g.rating != null ? ring(g.rating, i) : ringEmpty(),
       h('span', { class: 'card__tip' }, g.name),
       peek && h('span', { class: 'card__peek' }, h('small', null, 'Meu comentário'), h('span', null, excerpt(g.comment, 130))),
     ),
@@ -142,10 +145,10 @@ function buildCard(g, i = 0) {
       'div',
       { class: 'card__body' },
       h('span', { class: 'card__name' }, g.name),
-      h('span', { class: 'card__meta' }, meta || STATUS_LABEL[g.status]),
+      h('span', { class: 'card__meta' }, meta || (wish ? 'Ainda não joguei' : STATUS_LABEL[g.status])),
       labels(g),
       h('span', { class: 'card__extra' }, excerpt(g.comment || g.description, 140)),
-      h('span', { class: 'card__tags' }, [STATUS_LABEL[g.status], ...g.genres.slice(0, 2)].filter(Boolean).join(' · ')),
+      h('span', { class: 'card__tags' }, [wish ? 'Lista de desejos' : STATUS_LABEL[g.status], ...g.genres.slice(0, 2)].filter(Boolean).join(' · ')),
     ),
   );
 }

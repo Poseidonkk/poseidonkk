@@ -290,7 +290,7 @@ function preloadNeighbors() {
 export function warmLibrary(limit = 24) {
   const conn = navigator.connection;
   if (conn?.saveData || /(^|-)2g$|3g/.test(conn?.effectiveType || '')) return;
-  const queue = listFn().slice(0, limit);
+  const queue = [...listFn().slice(0, limit), ...state.wishlist.slice(0, 8)];
   const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 250));
   const step = () => {
     if (!queue.length) return;

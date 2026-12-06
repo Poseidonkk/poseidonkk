@@ -13,7 +13,7 @@ import { initToTop } from './totop.js';
 import { initMobileNav } from './menu.js';
 import { initMotionToggle } from './a11y.js';
 import { trackVisit } from './track.js';
-import { renderWishlist } from './wishlist.js';
+import { renderWishlist, syncWishlistLayout } from './wishlist.js';
 import { h, setOptimizeImages } from './util.js';
 
 const NOTICES = {
@@ -127,7 +127,7 @@ async function start() {
   renderLibrary({ animate: true });
   initScrollEffects();
   initFooterMark();
-  subscribe(() => { renderLibrary(); syncUrl(); });
+  subscribe(() => { renderLibrary(); syncWishlistLayout(); syncUrl(); });
   openFromLocation();
   warmLibrary();
 }
