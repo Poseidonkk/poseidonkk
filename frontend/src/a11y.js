@@ -4,7 +4,12 @@ const KEY = 'pk-motion';
 export function initMotionToggle() {
   const btn = document.getElementById('motionBtn');
   if (!btn) return;
-  const sync = () => btn.setAttribute('aria-pressed', String(document.documentElement.dataset.motion === 'reduce'));
+  const sync = () => {
+    const off = document.documentElement.dataset.motion === 'reduce';
+    btn.setAttribute('aria-pressed', String(off));
+    btn.textContent = off ? 'Retomar animações' : 'Reduzir animações';
+    btn.title = off ? 'Volta a ligar as animações, a rolagem suave e o carrossel automático' : 'Desliga animações, rolagem suave e o carrossel automático';
+  };
   sync();
   btn.addEventListener('click', () => {
     const on = document.documentElement.dataset.motion !== 'reduce';

@@ -344,9 +344,10 @@ html.js-reveal .insights.in .tl__bar i { animation: tl-grow 640ms var(--ease-out
 .pill--tag { border: 0; background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
 
 /* ---------- Acessibilidade ---------- */
-.footer__btn { font: inherit; color: inherit; padding: 0; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
-.footer__btn[aria-pressed='true'] { color: var(--highlight); text-decoration-color: currentColor; }
-.footer__btn:focus-visible { outline: 2px solid var(--highlight); outline-offset: 3px; border-radius: 4px; }
+/* Mesmo botão primário do site (como "Minha lista de desejos"), só que compacto. Ligado, vira "Retomar animações" em tom suave. */
+.footer__btn.btn { min-height: 0; padding: 8px 16px; font-size: 0.8125rem; box-shadow: 0 4px 16px var(--accent-glow); }
+.footer__btn.btn[aria-pressed='true'] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--highlight); }
+.footer__btn:focus-visible { outline: 2px solid var(--highlight); outline-offset: 3px; }
 /* Botão do rodapé "Reduzir animações" ligado: nada se mexe sozinho. */
 html[data-motion='reduce'], html[data-motion='reduce'] body { scroll-behavior: auto !important; }
 html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-motion='reduce'] *::after {
@@ -369,5 +370,6 @@ html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-mo
 /* Alvos de toque com pelo menos 44 px em telas de toque. */
 @media (pointer: coarse) {
   .footer__nav a, .footer__btn { display: inline-flex; align-items: center; min-height: 44px; }
+  .footer__btn.btn { padding: 0 18px; min-height: 44px; }
   .panel li > a, .panel li > button { min-height: 44px; }
 }
