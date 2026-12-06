@@ -85,11 +85,28 @@ function shotsBlock(g) {
     h('button', { type: 'button', class: 'shots__thumb', 'aria-label': `Ver captura ${i + 1} de ${list.length}`, onclick: () => pick(i) },
       img(shotThumb(u), { fallbacks: [u], w: 240 })));
   const strip = list.length > 1 ? h('div', { class: 'shots__strip' }, thumbs) : null;
+  // Capturas já pedidas (guardadas para o navegador não descartar): a troca de uma captura para a próxima é instantânea.
+  const ahead = new Map();
+  let dir = 1;
+  function warmShots() {
+    for (let k = 1; k <= 2; k++) {
+      const idx = (cur + dir * k + list.length * 2) % list.length;
+      if (idx === cur || ahead.has(idx)) continue;
+      const im = new Image();
+      im.referrerPolicy = 'no-referrer';
+      im.src = resized(list[idx], 1280);
+      im.decode?.().catch(() => {});
+      ahead.set(idx, im);
+    }
+  }
   function pick(i) {
-    cur = (i + list.length) % list.length;
+    const n = (i + list.length) % list.length;
+    if (n !== cur) dir = ((n - cur + list.length) % list.length) <= list.length / 2 ? 1 : -1; // sentido da navegação: pré-carrega "para frente" nele
+    cur = n;
     big.classList.remove('is-in');
     big.onerror = () => { big.onerror = null; big.src = list[cur]; };
-    big.onload = () => big.classList.add('is-in');
+    // A captura atual tem prioridade: as duas seguintes só são pedidas depois que ela chega.
+    big.onload = () => { big.classList.add('is-in'); warmShots(); };
     big.src = resized(list[cur], 1280);
     big.alt = `Captura de tela ${cur + 1} de ${list.length} de ${g.name}`;
     count.textContent = `${cur + 1} / ${list.length}`;
