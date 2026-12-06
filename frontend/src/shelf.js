@@ -98,6 +98,26 @@ function setupScrolling(section, row) {
 const SPEED = 36; // pixels por segundo: calmo o bastante para ler os nomes
 const RESUME_AFTER = 1400; // ms depois de mexer manualmente
 
+// cloneNode não leva os ouvintes de eventos: sem isto a cópia ficava invisível (opacity 0) se a imagem ainda
+// carregava na hora da cópia, e não tinha plano B quando a imagem falhava. Aqui a cópia acompanha a original.
+function wireClone(orig, clone) {
+  const o = orig.querySelector('img'), c = clone.querySelector('img');
+  if (!c) return;
+  c.loading = 'eager'; // cópias ficam fora da tela; "lazy" as faria carregar só quando já estão aparecendo
+  const show = () => c.classList.add('is-in');
+  if (c.complete && c.naturalWidth > 0) show(); else c.addEventListener('load', show, { once: true });
+  let tries = 0;
+  c.addEventListener('error', () => {
+    // A original já resolveu o plano B (imagem otimizada → original → capa): usa o endereço que ela usa agora.
+    const cur = o && o.isConnected !== false ? (o.getAttribute('src') || '') : '';
+    if (cur && cur !== c.getAttribute('src') && tries++ < 3) { c.removeAttribute('srcset'); c.removeAttribute('sizes'); c.src = cur; return; }
+    if (o && o.complete && o.naturalWidth > 0 && tries++ < 3) { c.src = o.currentSrc; return; }
+    c.remove();
+  });
+  // Se a original ainda não terminou e depois trocar de endereço por causa de falha, a cópia acompanha.
+  if (o) o.addEventListener('load', () => { if (!c.naturalWidth && c.src !== o.currentSrc) { c.removeAttribute('srcset'); c.removeAttribute('sizes'); c.src = o.currentSrc; } }, { once: true });
+}
+
 function setupLoop(section, row, onChange) {
   const state = { on: false, beforeStep: () => {} };
   // Limpa cópias de uma montagem anterior.
@@ -116,6 +136,7 @@ function setupLoop(section, row, onChange) {
       for (const el of originals) {
         const c = el.cloneNode(true);
         c.dataset.clone = '1'; c.tabIndex = -1; c.setAttribute('aria-hidden', 'true');
+        wireClone(el, c);
         row.append(c);
       }
     }
