@@ -72,10 +72,17 @@
 
   <header class="topbar">
     <div class="wrap topbar__in">
-      <a class="brand" href="./" aria-label="Poseidonkk, início">
-        <img class="brand__logo" id="brandLogo" src="./logo.png" alt="" width="48" height="48">
-        <span class="brand__txt"><b>Poseidonkk</b><small>Game Library</small></span>
-      </a>
+      <div class="brand">
+        <a class="brand__home" href="./" aria-label="Poseidonkk, início">
+          <img class="brand__logo" id="brandLogo" src="./logo.png" alt="" width="48" height="48">
+        </a>
+        <a class="brand__txt brand__link" href="./" tabindex="-1" aria-hidden="true"><b>Poseidonkk</b><small>Game Library</small></a>
+        <button type="button" class="brand__txt brand__btn" id="brandBtn" aria-haspopup="true" aria-expanded="false" aria-controls="brandMenu" aria-label="Menu do site">
+          <span class="brand__name"><b>Poseidonkk</b><small>Game Library</small></span>
+          <svg class="brand__caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <nav class="brand__panel" id="brandMenu" aria-label="Menu do site"></nav>
+      </div>
 
       <button type="button" class="search-btn" id="searchToggle" aria-label="Pesquisar" aria-expanded="false" aria-controls="search">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>

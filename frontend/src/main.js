@@ -11,6 +11,8 @@ import { renderSocials } from './socials.js';
 import { initAccent } from './accent.js';
 import { initGlow } from './glow.js';
 import { initGlowTip } from './tip.js';
+import { renderNavigation } from './navigation.js';
+import { initTopbar } from './topbar.js';
 import { initToTop } from './totop.js';
 import { initMobileNav } from './menu.js';
 import { initMotionToggle } from './a11y.js';
@@ -48,11 +50,12 @@ function loadErrorPanel() {
 }
 
 async function start() {
+  renderNavigation(); // links da barra, do menu da marca e do celular (antes de lista de desejos/redes mostrarem os seus)
   initTheme();
   initModal();
   state.layout = savedLayout();
 
-  document.querySelectorAll('[data-layout]').forEach((b) =>
+  document.querySelectorAll('button[data-layout]').forEach((b) =>
     b.addEventListener('click', () => {
       saveLayout(b.dataset.layout);
       set({ layout: b.dataset.layout });
@@ -100,6 +103,7 @@ async function start() {
   state.socials = settings.socials;
   setModalList(visibleGames);
   initAccent(featureOn('accentPicker'));
+  initTopbar();
   // Clique numa etiqueta (na janela do jogo): filtra a biblioteca.
   window.addEventListener('pk-filter', (e) => applyFilter(e.detail || {}));
   renderSocials([document.getElementById('socials'), document.getElementById('socialsTop')], settings.socials);

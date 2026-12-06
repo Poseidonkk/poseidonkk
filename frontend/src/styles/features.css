@@ -412,3 +412,72 @@ html.has-glow .page-glow { opacity: 1; }
 .tip__ok:active { transform: scale(0.96); }
 .tip__ok:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .page-glow, .tip { transition: opacity 1ms; } }
+
+/* ---------- Menu da marca (nome ao lado da logo vira menu suspenso) ---------- */
+.brand { position: relative; }
+.brand__home { display: flex; flex: none; }
+.brand__link { color: inherit; }
+.brand__btn {
+  display: none; align-items: center; gap: 10px; flex-direction: row; margin-left: -4px; padding: 6px 12px 6px 10px; border: 0; border-radius: var(--radius-pill);
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
+}
+.brand__name { display: flex; flex-direction: column; line-height: 1.1; }
+.brand__name b { font-family: var(--font-display); font-weight: 700; font-size: 1.125rem; letter-spacing: -0.01em; }
+.brand__name small { font-size: 0.75rem; color: var(--muted); }
+.brand__caret { flex: none; color: var(--muted); transition: transform 240ms var(--ease-out), color var(--dur-hover); }
+.brand.is-open .brand__caret { transform: rotate(180deg); color: var(--highlight); }
+.brand.is-open .brand__btn { box-shadow: 0 0 0 1px var(--accent), 0 0 18px var(--accent-glow); }
+.brand__btn:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .brand__btn:hover { background: var(--surface-2); } .brand__btn:hover .brand__caret { color: var(--text); } }
+.has-brand-menu .brand__link, .has-brand-menu .nav { display: none; }
+.has-brand-menu .brand__btn { display: flex; }
+.has-brand-menu .brand__txt small { display: block; }
+.brand__panel {
+  position: absolute; z-index: 30; top: calc(100% + 10px); left: 0; min-width: 256px; padding: 10px; border-radius: 20px;
+  display: flex; flex-direction: column; gap: 2px; background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 24px 56px rgba(0, 0, 0, 0.5), 0 0 40px var(--accent-glow);
+  opacity: 0; visibility: hidden; transform: translateY(-8px) scale(0.97); transform-origin: top left;
+  transition: opacity 180ms var(--ease-out), transform 240ms var(--ease-out), visibility 0s linear 240ms;
+}
+:root[data-theme='light'] .brand__panel { background: #fff; box-shadow: 0 0 0 1px var(--line-strong), 0 20px 44px rgba(10, 20, 48, 0.2), 0 0 30px var(--accent-glow); }
+.brand.is-open .brand__panel { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.brand__eyebrow { margin: 6px 12px 4px; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--highlight); }
+.brand__eyebrow:not(:first-child) { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.brand__item {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px;
+  font-size: 0.9375rem; font-weight: 500; color: var(--text-2); white-space: nowrap;
+  transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+.brand__item[hidden] { display: none; }
+.brand__item:active { transform: scale(0.98); }
+.brand__item[aria-current='true'], .brand__item[aria-current='page'] { color: var(--text); }
+.brand__item[aria-current='true']::after, .brand__item[aria-current='page']::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--highlight); box-shadow: 0 0 10px var(--accent-glow); }
+@media (hover: hover) and (pointer: fine) { .brand__item:hover { background: var(--accent); color: var(--accent-fg); } .brand__item:hover::after { background: currentColor; box-shadow: none; } }
+.brand__item:focus-visible { outline: 2px solid var(--highlight); outline-offset: -2px; }
+@media (max-width: 720px) { .brand__btn, .brand__panel { display: none !important; } .brand__link { display: flex !important; } }
+
+/* ---------- Botões recolhidos e busca recolhida (computador) ---------- */
+@media (min-width: 721px) {
+  /* Grupo de botões: mostra só a opção escolhida; o resto abre ao passar o mouse. O botão do fundo em degradê fica sempre visível. */
+  .seg.is-collapsible button:not(.seg__glow) {
+    overflow: hidden;
+    transition: width 300ms var(--ease-out), opacity 220ms var(--ease-out), background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out);
+  }
+  .seg.is-collapsible:not(.is-open) button:not(.seg__glow):not([aria-pressed='true']) { width: 0; padding: 0; opacity: 0; pointer-events: none; }
+
+  /* Busca: só a lupa; abre ao passar o mouse e fica aberta enquanto houver foco ou texto. */
+  .tools > .search.is-collapsible {
+    flex: none; min-width: 0; width: clamp(190px, 26vw, 330px); padding-inline: 14px; gap: 12px; overflow: hidden; cursor: pointer;
+    transition: width 340ms var(--ease-out), box-shadow var(--dur-hover) var(--ease-out), color var(--dur-hover);
+  }
+  .tools > .search.is-collapsible:not(.is-open) { width: 44px; }
+  .search.is-collapsible svg { flex: none; }
+  .search.is-collapsible input, .search.is-collapsible kbd { transition: opacity 220ms var(--ease-out) 60ms; }
+  .search.is-collapsible:not(.is-open) input, .search.is-collapsible:not(.is-open) kbd { opacity: 0; transition-delay: 0s; }
+  .search.is-collapsible:not(.is-open) input { pointer-events: none; }
+  .search.is-collapsible.is-open { cursor: text; color: var(--text); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg.is-collapsible button, .search.is-collapsible, .brand__panel { transition-duration: 1ms !important; }
+}

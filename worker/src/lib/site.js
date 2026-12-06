@@ -12,13 +12,16 @@ export const NETWORKS = [
 
 // Cada recurso é uma chave ligada/desligada no painel (aba Recursos). Tudo começa ligado.
 export const FEATURE_KEYS = [
-  'commentPreview', 'accentPicker', 'requirements', 'review', 'wishlist', 'screenshots', 'tags', 'fastImages', 'themeFade', 'bgGlow',
+  'commentPreview', 'accentPicker', 'requirements', 'review', 'wishlist', 'screenshots', 'tags', 'fastImages', 'themeFade', 'bgGlow', 'collapseControls', 'collapseSearch', 'brandMenu', 'brandMenuAlways',
   'stats', 'statsStrip', 'statsStatus', 'statsGenres', 'statsTop', 'statsBands', 'statsHours', 'statsDecades', 'statsYears', 'statsTimeline',
 ];
 
+export const OFF_BY_DEFAULT = ['brandMenuAlways'];
+
 export const DEFAULT_SETTINGS = {
   socials: [],
-  features: Object.fromEntries(FEATURE_KEYS.map((k) => [k, true])),
+  // Tudo nasce ligado, menos o que está em OFF_BY_DEFAULT.
+  features: Object.fromEntries(FEATURE_KEYS.map((k) => [k, !OFF_BY_DEFAULT.includes(k)])),
   wishlistUrl: 'https://store.steampowered.com/wishlist/id/tonirj/',
 };
 

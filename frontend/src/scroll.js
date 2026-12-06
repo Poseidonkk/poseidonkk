@@ -45,16 +45,20 @@ export function initScrollEffects() {
 
   // Cabeçalho: ganha borda e mais fundo depois que a página rola.
   const bar = document.querySelector('.topbar');
-  const links = new Map([...document.querySelectorAll('.nav a[href^="#"]')].map((a) => [a.getAttribute('href').slice(1), a]));
+  // Cada seção pode ter vários links (barra, menu da marca, menu do celular): todos ficam marcados juntos.
+  const links = new Map();
+  document.querySelectorAll('.nav a[href^="#"], .brand__panel a[href^="#"], .mnav > a[href^="#"]').forEach((a) => {
+    const id = a.getAttribute('href').slice(1);
+    links.set(id, [...(links.get(id) || []), a]);
+  });
+  const all = () => links.forEach((l) => l.forEach((a) => a.removeAttribute('aria-current')));
+  const mark = (id) => { all(); links.get(id)?.forEach((a) => a.setAttribute('aria-current', 'true')); };
   const onScroll = () => {
     bar.classList.toggle('is-scrolled', window.scrollY > 12);
-    if (window.scrollY < 240) links.forEach((l) => l.removeAttribute('aria-current')); // no topo, nenhuma seção marcada
+    if (window.scrollY < 240) all(); // no topo, nenhuma seção marcada
     // No fim da página o bloco de redes (no rodapé) nunca chega ao meio da tela: marca "Redes" ali.
-    const redes = links.get('socials');
-    if (redes && !redes.hidden && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 6) {
-      links.forEach((l) => l.removeAttribute('aria-current'));
-      redes.setAttribute('aria-current', 'true');
-    }
+    const redes = links.get('socials')?.[0];
+    if (redes && !redes.hidden && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 6) mark('socials');
   };
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
@@ -64,11 +68,7 @@ export function initScrollEffects() {
     const spy = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
-          const a = links.get(e.target.id);
-          if (a && e.isIntersecting) {
-            links.forEach((l) => l.removeAttribute('aria-current'));
-            a.setAttribute('aria-current', 'true');
-          }
+          if (links.has(e.target.id) && e.isIntersecting) mark(e.target.id);
         }
       },
       { rootMargin: '-35% 0px -55% 0px' },

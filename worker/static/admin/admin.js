@@ -573,6 +573,7 @@ async function renderSocialsTab(body) {
 }
 
 // Recursos agrupados por área do site. [chave, título, explicação]
+const OFF_BY_DEFAULT = ['brandMenuAlways']; // recursos que nascem desligados (igual ao worker)
 const FEATURE_GROUPS = [
   { title: 'Desempenho', text: 'Carregamento das imagens.', items: [
     ['fastImages', 'Imagens otimizadas', 'As capas da Steam passam por um serviço gratuito (images.weserv.nl) que entrega o tamanho certo em WebP, bem mais leve. Se o serviço falhar, o site usa a imagem original. Desligue se preferir que nenhum serviço de terceiros receba o endereço das imagens.'],
@@ -580,6 +581,10 @@ const FEATURE_GROUPS = [
   { title: 'Topo do site', text: 'Cabeçalho e controles do visitante.', items: [
     ['themeFade', 'Transição ao trocar de tema', 'Faz um fade suave quando o visitante troca entre escuro, AMOLED e claro. Desligue para a troca ser instantânea (o mais leve possível). Navegadores sem suporte sempre trocam na hora.'],
     ['bgGlow', 'Fundo com as cores do destaque', 'O fundo da página vira um degradê com as cores do jogo em destaque e muda junto com o rodízio. O visitante ganha um botão no grupo "Tema" para ligar ou desligar (fica salvo no navegador dele) e, na primeira visita, uma dica mostra onde ele está. Desligado aqui, o fundo e o botão somem do site.'],
+    ['collapseControls', 'Botões recolhidos (layout e tema)', 'Os grupos de botões de layout dos cards e de tema mostram só a opção escolhida. Ao passar o mouse sobre eles, abrem as outras opções; alguns segundos depois de o mouse sair, recolhem de novo. Só no computador.'],
+    ['collapseSearch', 'Busca recolhida', 'A busca fica recolhida (só a lupa). Ao passar o mouse, abre; se o visitante clicar para escrever, continua aberta; se não, recolhe alguns segundos depois de o mouse sair. Só no computador.'],
+    ['brandMenu', 'Menu da marca em telas menores', 'Quando a janela é menor que o tamanho padrão (cerca de 1180 px), o nome "Poseidonkk" ao lado da logo vira um menu suspenso com as seções, e os links saem da barra superior. No celular continua o menu de sempre.'],
+    ['brandMenuAlways', 'Menu da marca como padrão do site', 'Mantém o menu suspenso da marca em qualquer largura de tela do computador, inclusive no tamanho padrão, no lugar dos links soltos na barra. Sobrepõe a opção acima. Nasce desligado: ligue só se gostar de como o menu ficou.'],
     ['accentPicker', 'Seletor de cor de destaque', 'Mostra o botão para o visitante escolher a cor de destaque (fica salvo só no navegador dele).'],
   ] },
   { title: 'Biblioteca e cards', text: 'A grade de jogos com nota.', items: [
@@ -689,7 +694,7 @@ async function renderFeaturesTab(body) {
 
   const group = (g) => {
     const rows = g.items.map(([key, title, text]) => {
-      const input = h('input', { type: 'checkbox', checked: draft[key] !== false, onchange: (e) => { draft[key] = e.target.checked; if (g.master) syncMaster(); } });
+      const input = h('input', { type: 'checkbox', checked: OFF_BY_DEFAULT.includes(key) ? draft[key] === true : draft[key] !== false, onchange: (e) => { draft[key] = e.target.checked; if (g.master) syncMaster(); } });
       return { key, node: h('label', { class: `switch${g.master && key !== g.master ? ' switch--sub' : ''}` }, input, h('span', { class: 'switch__ui', 'aria-hidden': 'true' }), h('span', { class: 'switch__txt' }, h('b', null, title), h('span', null, text))) };
     });
     const syncMaster = () => rows.forEach((r) => r.node.classList.toggle('is-off', draft[g.master] === false && r.key !== g.master));

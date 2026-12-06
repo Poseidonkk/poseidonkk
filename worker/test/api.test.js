@@ -265,7 +265,7 @@ test('configurações públicas começam com o padrão', async () => {
   assert.equal(res.status, 200);
   const s = await res.json();
   assert.deepEqual(s.socials, []);
-  assert.ok(Object.values(s.features).every((v) => v === true) && s.features.review && s.features.statsTimeline && s.features.wishlist);
+  assert.ok(Object.entries(s.features).every(([k, v]) => v === (k !== 'brandMenuAlways')) && s.features.review && s.features.statsTimeline && s.features.wishlist);
   assert.match(s.wishlistUrl, /^https:\/\/store\.steampowered\.com\/wishlist\//);
   assert.equal(res.headers.get('access-control-allow-origin'), 'https://dono.github.io');
 });

@@ -283,7 +283,7 @@ export function renderLibrary({ animate = false } = {}) {
   els.pills.hidden = !els.pills.children.length;
 
   els.games.dataset.layout = state.layout;
-  document.querySelectorAll('[data-layout]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layout === state.layout)));
+  document.querySelectorAll('button[data-layout]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layout === state.layout)));
 
   list.forEach((g, i) => cards.get(g.id).style.setProperty('--i', i));
   // Animação entre filtros (FLIP): os cards que continuam deslizam até o novo lugar e os novos aparecem com fade.
