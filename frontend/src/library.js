@@ -1,7 +1,7 @@
 // Biblioteca: categorias, filtros, ordenação e grade de cards.
 // Pesquisa e filtros são resolvidos no navegador, então a resposta é instantânea (sem animação).
 
-import { state, set } from './store.js';
+import { state, set, featureOn } from './store.js';
 import { h, icon, img, artEl, hue, fmtRating, excerpt, yearOf, STATUS_LABEL } from './util.js';
 import { wordsOf, searchRank } from './search.js';
 import { CATEGORIES, SORTERS, availableCategories, availableSorts, matchesExtras, extraLabel, BANDS } from './filters.js';
@@ -78,8 +78,15 @@ function ring(rating, i = 0) {
   return t.content.firstChild;
 }
 
+// Sem nota ainda: anel apagado e tracejado, para ficar claro que é "ainda não avaliado" e não zero.
+function ringEmpty() {
+  const t = document.createElement('template');
+  t.innerHTML = '<span class="ring ring--empty" role="img" aria-label="Ainda sem nota"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="ring__track" cx="20" cy="20" r="16"/></svg><b>–</b></span>';
+  return t.content.firstChild;
+}
+
 function buildCard(g, i = 0) {
-  const peek = state.features.commentPreview && !!(g.comment || '').trim();
+  const peek = featureOn('commentPreview') && !!(g.comment || '').trim();
   const cover = img(g.cover_image || g.header_image, { cls: 'img-cover', fallbacks: [g.header_image] });
   const wide = img(g.header_image || g.cover_image, { cls: 'img-header', fallbacks: [g.cover_image] });
   const meta = [g.genres[0], g.release_date && yearOf(g.release_date)].filter(Boolean).join(' · ');
@@ -97,7 +104,8 @@ function buildCard(g, i = 0) {
       h('span', { class: 'card__spot' }),
       g.completed_100 && h('span', { class: 'badge badge--full' }, '100%'),
       g.is_favorite && h('span', { class: 'badge badge--fav', title: 'Favorito' }, icon('heart', 15)),
-      g.rating != null && ring(g.rating, i),
+      g.rating != null ? ring(g.rating, i) : ringEmpty(),
+      h('span', { class: 'card__tip' }, g.name),
       peek && h('span', { class: 'card__peek' }, h('small', null, 'Meu comentário'), h('span', null, excerpt(g.comment, 130))),
     ),
     h(

@@ -32,6 +32,7 @@ const ICONS = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.9-.9 1.9-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.4 17 3 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="10.5" cy="7" r="1.3"/><circle cx="15" cy="7.5" r="1.3"/>',
   up: '<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  gift: '<path d="M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7.5h18V11H3zM12 7.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 7.5C10 7.500 7.500 7 7.500 5.200a2 2 0 0 1 3.500-1.300C11.700 4.700 12 6 12 7.500zm0 0c2 0 4.500-.5 4.500-2.300a2 2 0 0 0-3.500-1.300C12.300 4.700 12 6 12 7.500z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   'chev-l': '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   'chev-r': '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
 };
@@ -47,6 +48,7 @@ export const STATUS_LABEL = {
   occasional: 'Ocasional',
   abandoned: 'Abandonado',
   backlog: 'Na fila',
+  wishlist: 'Lista de desejos',
 };
 
 export const fmtRating = (n) => Number(n).toFixed(1).replace('.', ',');
@@ -80,11 +82,15 @@ export function img(src, { cls = '', fallbacks = [], eager = false } = {}) {
   if (!src) return null;
   const queue = fallbacks.filter(Boolean);
   const el = h('img', { class: cls, src, alt: '', loading: eager ? 'eager' : 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+  // Aparece suavemente quando carrega (a capa gerada fica por baixo enquanto isso).
+  el.classList.add('img-fade');
+  el.addEventListener('load', () => el.classList.add('is-in'), { once: true });
   el.addEventListener('error', () => {
     const next = queue.shift();
     if (next) el.src = next;
     else el.remove();
   });
+  if (el.complete && el.naturalWidth > 0) el.classList.add('is-in');
   return el;
 }
 

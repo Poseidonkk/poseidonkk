@@ -178,3 +178,13 @@ fieldset.f { border: 0; padding: 0; margin: 0; min-width: 0; }
 .link.is-over { box-shadow: 0 0 0 2px var(--accent); }
 .row--req { align-items: center; margin-top: 4px; }
 @media (max-width: 860px) { .link__move { flex-direction: row; justify-content: flex-start; } }
+
+/* Aba Recursos: grupos por área */
+.fgroups { display: flex; flex-direction: column; gap: 16px; }
+.fgroup .panel__head h2 { font-size: 17px; }
+.switch--sub { margin-left: 18px; }
+.switch.is-off { opacity: 0.45; }
+.actions--sticky { position: sticky; bottom: 12px; z-index: 5; padding: 12px 16px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), 0 12px 32px rgba(0, 0, 0, 0.4); }
+.textarea--tall { min-height: 160px; }
+.row--move { align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.btn--sm { padding: 6px 12px; font-size: 13px; }

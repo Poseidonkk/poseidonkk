@@ -1,13 +1,13 @@
 // Validação e acesso ao banco para os jogos.
 
-const STATUSES = ['completed', 'playing', 'occasional', 'abandoned', 'backlog'];
+const STATUSES = ['completed', 'playing', 'occasional', 'abandoned', 'backlog', 'wishlist'];
 const SEP = '\u001f';
 
 const FIELDS = [
   'steam_app_id', 'name', 'developer', 'publisher', 'description',
   'cover_image', 'header_image', 'steam_url', 'release_date',
   'rating', 'comment', 'status', 'is_favorite', 'is_featured', 'completed_100',
-  'hours_played', 'hours_source', 'started_at', 'finished_at', 'requirements',
+  'hours_played', 'hours_source', 'started_at', 'finished_at', 'requirements', 'review',
 ];
 
 // Coluna criada sozinha na primeira vez (bancos antigos não têm): evita rodar migração à mão.
@@ -17,6 +17,7 @@ export function ensureGameColumns(db) {
     columnsReady.set(db, (async () => {
       const { results } = await db.prepare('PRAGMA table_info(games)').all();
       if (!results.some((c) => c.name === 'requirements')) await db.prepare('ALTER TABLE games ADD COLUMN requirements TEXT').run();
+      if (!results.some((c) => c.name === 'review')) await db.prepare('ALTER TABLE games ADD COLUMN review TEXT').run();
     })().catch((e) => { columnsReady.delete(db); throw e; }));
   }
   return columnsReady.get(db);
@@ -87,6 +88,8 @@ export function validateGame(b) {
   text('publisher', 'Publicadora', 200);
   text('description', 'Descrição', 4000);
   text('comment', 'Comentário', 4000);
+  // Resenha longa: só mexe se vier no corpo (assim um PUT antigo não apaga a que já existe).
+  if ('review' in b) text('review', 'Resenha', 12000);
 
   for (const [key, label] of [['cover_image', 'Capa'], ['header_image', 'Imagem horizontal'], ['steam_url', 'Link da Steam']]) {
     const r = httpsUrl(b[key]);
@@ -213,7 +216,7 @@ export async function createGame(db, v) {
 
 export async function updateGame(db, id, v) {
   await ensureGameColumns(db);
-  const fields = FIELDS.filter((f) => !(f === 'requirements' && v.requirements === undefined));
+  const fields = FIELDS.filter((f) => !((f === 'requirements' || f === 'review') && v[f] === undefined));
   const update = db
     .prepare(`UPDATE games SET ${fields.map((f) => `${f} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`)
     .bind(...fields.map((f) => v[f] ?? null), id);

@@ -63,6 +63,11 @@
         <span class="brand__txt"><b>Poseidonkk</b><small>Game Library</small></span>
       </a>
 
+      <button type="button" class="search-btn" id="searchToggle" aria-label="Pesquisar" aria-expanded="false" aria-controls="search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <i class="search-btn__dot" aria-hidden="true"></i>
+      </button>
+
       <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobileNav">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="menu-btn__a" d="M4 7h16"/><path class="menu-btn__b" d="M4 12h16"/><path class="menu-btn__c" d="M4 17h16"/></svg>
       </button>
@@ -83,6 +88,9 @@
         <div class="seg" role="group" aria-label="Layout dos cards">
           <button type="button" data-layout="grid" aria-pressed="true" aria-label="Cards verticais" title="Cards verticais">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="7" height="18" rx="2"/><rect x="13" y="3" width="7" height="18" rx="2"/></svg>
+          </button>
+          <button type="button" data-layout="covers" aria-pressed="false" aria-label="Só capas" title="Só capas">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
           </button>
           <button type="button" data-layout="list" aria-pressed="false" aria-label="Cards horizontais" title="Cards horizontais">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/></svg>
@@ -114,6 +122,7 @@
       <a href="#biblioteca">Biblioteca</a>
       <a href="#estatisticas">Estatísticas</a>
       <a href="#socials" data-needs-socials hidden>Redes</a>
+      <div class="mnav__tools" id="mnavTools"></div>
     </nav>
   </header>
 
@@ -163,7 +172,7 @@
         <div class="selects">
           <label class="select"><span class="sr">Gênero</span><select id="genre"></select></label>
           <label class="select"><span class="sr">Ordenar por</span><select id="sort"></select></label>
-          <button type="button" class="rand" id="randomBtn" title="Abrir um jogo qualquer da lista atual">
+          <button type="button" class="rand" id="randomBtn" title="Abrir um jogo qualquer da lista atual (tecla R)">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5"/><circle cx="15.5" cy="8.5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="8.5" cy="15.5" r="1.5"/><circle cx="15.5" cy="15.5" r="1.5"/></svg>
             Aleatório
           </button>
@@ -173,6 +182,20 @@
       <div class="active-filters" id="activeFilters" hidden></div>
       <div class="games" id="games" data-layout="grid"></div>
       <p class="empty" id="empty" hidden></p>
+    </section>
+
+    <section class="wrap wish" data-reveal id="desejos" aria-labelledby="wishTitle" hidden>
+      <div class="wish__top">
+        <header class="sec-head">
+          <p class="sec-eyebrow">Ainda não joguei</p>
+          <h2 id="wishTitle">Lista de desejos <span class="count" id="wishCount"></span></h2>
+        </header>
+        <a class="btn btn--primary wish__link" id="wishLink" href="#" target="_blank" rel="noopener noreferrer" hidden>
+          Ver na Steam <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
+        </a>
+      </div>
+      <p class="wish__lead">Jogos que quero jogar e ainda não tiveram nota. Quando eu começar a jogar, eles passam para a biblioteca.</p>
+      <div class="games" id="wishGames" data-layout="grid"></div>
     </section>
 
     <section class="wrap insights" data-reveal id="estatisticas" aria-labelledby="insTitle" hidden>

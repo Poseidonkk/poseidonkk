@@ -13,7 +13,13 @@ export function initTheme() {
   const logo = document.getElementById('brandLogo');
   const buttons = document.querySelectorAll('[data-theme-btn]');
 
-  const apply = (theme) => {
+  let fadeTimer;
+  const apply = (theme, animate = false) => {
+    if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.add('theme-fade'); // transição só durante a troca (não pesa no resto do tempo)
+      clearTimeout(fadeTimer);
+      fadeTimer = setTimeout(() => document.documentElement.classList.remove('theme-fade'), 380);
+    }
     document.documentElement.dataset.theme = theme;
     buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeBtn === theme)));
     // No tema claro a logo sem brilho fica mais nítida.
@@ -26,13 +32,14 @@ export function initTheme() {
   buttons.forEach((b) =>
     b.addEventListener('click', () => {
       safeSet('pk-theme', b.dataset.themeBtn);
-      apply(b.dataset.themeBtn);
+      apply(b.dataset.themeBtn, true);
     }),
   );
 }
 
 export function savedLayout() {
-  return safeGet('pk-layout') === 'list' ? 'list' : 'grid';
+  const v = safeGet('pk-layout');
+  return v === 'list' || v === 'covers' ? v : 'grid';
 }
 export function saveLayout(layout) {
   safeSet('pk-layout', layout);

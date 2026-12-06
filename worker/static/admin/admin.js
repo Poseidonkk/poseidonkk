@@ -20,7 +20,7 @@ function h(tag, attrs, ...children) {
 }
 
 const state = { user: null, games: [], selectedId: null, filter: '', statusFilter: '', order: 'alpha', tab: 'games', settings: null };
-const STATUS = { completed: 'Finalizado', playing: 'Em andamento', occasional: 'Ocasional', abandoned: 'Abandonado', backlog: 'Na fila' };
+const STATUS = { completed: 'Finalizado', playing: 'Em andamento', occasional: 'Ocasional', abandoned: 'Abandonado', backlog: 'Na fila', wishlist: 'Lista de desejos' };
 const LOGIN_ERRORS = {
   'nao-autorizado': 'Esta conta do GitHub não tem permissão para acessar o painel.',
   estado: 'A verificação de segurança do login falhou. Tente entrar de novo.',
@@ -131,7 +131,7 @@ function select(id) {
 const EMPTY = {
   name: '', steam_app_id: null, developer: '', publisher: '', description: '', cover_image: '', header_image: '', steam_url: '',
   release_date: '', rating: null, comment: '', status: 'backlog', is_favorite: false, is_featured: false, completed_100: false,
-  hours_played: null, hours_source: 'manual', started_at: '', finished_at: '', genres: [],
+  hours_played: null, hours_source: 'manual', started_at: '', finished_at: '', genres: [], review: '',
 };
 
 let form = null; // referências aos campos do formulário atual
@@ -160,6 +160,7 @@ function renderEditor(game) {
   q.genres = text((g.genres || []).join(', '), { placeholder: 'RPG de ação, Aventura' });
   q.description = h('textarea', { class: 'textarea', maxlength: 4000 }, g.description || '');
   q.comment = h('textarea', { class: 'textarea', maxlength: 4000, placeholder: 'O que você achou do jogo?' }, g.comment || '');
+  q.review = h('textarea', { class: 'textarea textarea--tall', maxlength: 12000, placeholder: 'Opinião mais completa (opcional). Separe parágrafos com uma linha em branco.' }, g.review || '');
   q.rating = h('input', { class: 'input', type: 'number', min: 0, max: 10, step: 0.1, inputmode: 'decimal', value: g.rating ?? '', placeholder: 'sem nota' });
   q.hours_played = h('input', { class: 'input', type: 'number', min: 0, step: 0.1, inputmode: 'decimal', value: g.hours_played ?? '' });
   q.hours_source = h('input', { type: 'checkbox', checked: g.hours_source === 'steam' });
@@ -227,13 +228,18 @@ function renderEditor(game) {
           field('Imagem horizontal (lista e destaque)', q.header_image)))),
     field('Link da Steam', q.steam_url, { optional: true }),
 
-    h('fieldset', { class: 'f f--6' }, h('legend', { class: 'legend' }, 'Status'), h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Status' }, q.statusInputs)),
+    h('fieldset', { class: 'f f--6' }, h('legend', { class: 'legend' }, 'Status'), h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Status' }, q.statusInputs),
+      g.status === 'wishlist' && h('div', { class: 'row row--move' },
+        h('span', { class: 'hint' }, 'Começou a jogar? Mude o status e dê a nota:'),
+        ...[['backlog', 'Na fila'], ['playing', 'Em andamento']].map(([v, label]) =>
+          h('button', { type: 'button', class: 'btn btn--quiet btn--sm', onclick: () => { q.statusInputs.forEach((l) => { const i = l.querySelector('input'); i.checked = i.value === v; }); q.rating.focus(); toast(`Status: ${label}. Salve para aplicar.`); } }, `Mover para "${label}"`)))),
     field('Nota (0 a 10)', q.rating, { cls: 'f--3', optional: true }),
     h('div', { class: 'f f--3' }, h('span', { class: 'legend' }, 'Marcas'),
       h('label', { class: 'check' }, q.is_favorite, 'Favorito'),
       h('label', { class: 'check' }, q.completed_100, '100% concluído')),
 
-    field('Meu comentário', q.comment, { optional: true }),
+    field('Meu comentário', q.comment, { optional: true, hint: 'Texto curto: aparece na prévia do card e na janela do jogo.' }),
+    field('Minha resenha', q.review, { optional: true, hint: 'Texto longo, mostrado na janela do jogo (recurso pode ser desligado na aba Recursos).' }),
 
     field('Horas jogadas', q.hours_played, { cls: 'f--4', optional: true }),
     field('Início', q.started_at, { cls: 'f--4', optional: true }),
@@ -288,7 +294,7 @@ function payload(q) {
   return {
     name: q.name.value, steam_app_id: num(q.steam_app_id), developer: q.developer.value, publisher: q.publisher.value,
     description: q.description.value, cover_image: q.cover_image.value, header_image: q.header_image.value, steam_url: q.steam_url.value,
-    release_date: q.release_date.value, rating: num(q.rating), comment: q.comment.value, status,
+    release_date: q.release_date.value, rating: num(q.rating), comment: q.comment.value, review: q.review.value, status,
     is_favorite: q.is_favorite.checked, is_featured: q.is_featured.checked, completed_100: q.completed_100.checked,
     hours_played: num(q.hours_played), hours_source: q.hours_source.checked ? 'steam' : 'manual',
     started_at: q.started_at.value, finished_at: q.finished_at.value,
@@ -538,19 +544,52 @@ async function renderSocialsTab(body) {
   );
 }
 
-const FEATURE_INFO = [
-  ['commentPreview', 'Prévia do comentário nos cards', 'Ao passar o mouse sobre um card, mostra um trecho do seu comentário sobre a capa (só no computador).'],
-  ['requirements', 'Requisitos de sistema nos jogos', 'Mostra, na janela do jogo, os requisitos mínimos e recomendados de PC (quando a Steam informa). Desligar só esconde; os dados continuam salvos.'],
-  ['accentPicker', 'Seletor de cor de destaque', 'Mostra no topo do site o botão para o visitante escolher a cor de destaque do site (fica salvo só no navegador dele).'],
+// Recursos agrupados por área do site. [chave, título, explicação]
+const FEATURE_GROUPS = [
+  { title: 'Topo do site', text: 'Cabeçalho e controles do visitante.', items: [
+    ['accentPicker', 'Seletor de cor de destaque', 'Mostra o botão para o visitante escolher a cor de destaque (fica salvo só no navegador dele).'],
+  ] },
+  { title: 'Biblioteca e cards', text: 'A grade de jogos com nota.', items: [
+    ['commentPreview', 'Prévia do comentário nos cards', 'Ao passar o mouse sobre um card, mostra um trecho do seu comentário sobre a capa (só no computador).'],
+  ] },
+  { title: 'Janela do jogo', text: 'O que aparece ao abrir um jogo.', items: [
+    ['review', 'Resenha', 'Mostra o campo "Minha resenha" (texto longo, além do comentário curto). Desligar só esconde; o texto continua salvo.'],
+    ['requirements', 'Requisitos de sistema', 'Mostra os requisitos mínimos e recomendados de PC (quando a Steam informa). Desligar só esconde; os dados continuam salvos.'],
+  ] },
+  { title: 'Lista de desejos', text: 'Seção separada, com jogos que você ainda não jogou (sem nota).', items: [
+    ['wishlist', 'Seção "Lista de desejos"', 'Mostra os jogos com status "Lista de desejos" numa seção própria, com o botão para a sua lista na Steam.'],
+  ], wishlistUrl: true },
+  { title: 'Estatísticas', text: 'A seção "Em números" e a faixa de resumo no topo da página.', master: 'stats', items: [
+    ['stats', 'Seção de estatísticas inteira', 'Desligar esconde a seção e o link "Estatísticas" fica sem destino; os painéis abaixo deixam de aparecer.'],
+    ['statsStrip', 'Faixa de resumo', 'Os números logo abaixo dos destaques: jogos, finalizados, nota média, 100%.'],
+    ['statsStatus', 'Por status', 'Barras com a quantidade de jogos em cada status.'],
+    ['statsGenres', 'Gêneros mais jogados', 'Os gêneros com mais jogos.'],
+    ['statsTop', 'Cinco mais bem avaliados', 'Ranking das maiores notas.'],
+    ['statsBands', 'Distribuição das notas', 'Quantos jogos há em cada faixa de nota.'],
+    ['statsHours', 'Mais horas jogadas', 'Ranking por horas (só aparece se houver horas).'],
+    ['statsDecades', 'Por década de lançamento', 'Quantos jogos de cada década.'],
+    ['statsYears', 'Tempo e conclusões', 'Total de horas e jogos concluídos por ano, em barras.'],
+    ['statsTimeline', 'Zerados por ano (linha do tempo)', 'Gráfico de colunas com os jogos concluídos em cada ano (precisa de data de conclusão).'],
+  ] },
 ];
+
+function downloadJson(name, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const a = h('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 async function renderFeaturesTab(body) {
   await loadSettings();
   const draft = { ...state.settings.features };
+  const wish = { url: state.settings.wishlistUrl ?? '' };
   const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
     save.disabled = true;
     try {
-      await saveSettings({ features: draft });
+      await saveSettings({ features: draft, wishlistUrl: wish.url });
       toast('Recursos salvos. Aparecem no site em até 1 minuto.');
     } catch (err) {
       toast(err.message, true);
@@ -576,17 +615,71 @@ async function renderFeaturesTab(body) {
     }
   } }, 'Buscar requisitos dos jogos');
 
+  // Backup: baixa tudo em um arquivo JSON ou restaura de um arquivo (sem apagar o que já existe).
+  const bkMsg = h('span', { class: 'hint', role: 'status' });
+  const exportBtn = h('button', { type: 'button', class: 'btn btn--quiet', onclick: async () => {
+    exportBtn.disabled = true;
+    bkMsg.textContent = 'Gerando backup…';
+    try {
+      const data = await api('/api/admin/export');
+      downloadJson(`poseidonkk-backup-${new Date().toISOString().slice(0, 10)}.json`, data);
+      bkMsg.textContent = `Backup baixado: ${data.games.length} jogos, redes sociais e recursos.`;
+    } catch (err) {
+      bkMsg.textContent = err.message;
+    } finally {
+      exportBtn.disabled = false;
+    }
+  } }, 'Baixar backup');
+  const restoreSettings = h('input', { type: 'checkbox' });
+  const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: async () => {
+    const f = file.files[0];
+    file.value = '';
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!Array.isArray(data.games)) throw new Error('Este arquivo não parece um backup do Poseidonkk.');
+      const ok = await confirmDialog('Importar backup?', `O arquivo tem ${data.games.length} jogos. Jogos que já existem (mesmo Steam App ID ou mesmo nome) serão atualizados com os dados do arquivo; os outros serão adicionados. Nada é apagado.`, 'Importar');
+      if (!ok) return;
+      bkMsg.textContent = 'Importando…';
+      const r = await api('/api/admin/import', { method: 'POST', body: { ...data, restore_settings: restoreSettings.checked } });
+      await loadGames();
+      bkMsg.textContent = `Pronto: ${r.created} adicionados, ${r.updated} atualizados${r.failed.length ? `, ${r.failed.length} com problema (${r.failed.slice(0, 3).map((x) => `${x.name}: ${x.error}`).join('; ')})` : ''}${r.settings ? '. Redes e recursos restaurados.' : '.'}`;
+    } catch (err) {
+      bkMsg.textContent = err.message;
+    }
+  } });
+  const importBtn = h('button', { type: 'button', class: 'btn btn--quiet', onclick: () => file.click() }, 'Importar backup…');
+
+  const wishInput = h('input', { class: 'input', type: 'url', inputmode: 'url', placeholder: 'https://store.steampowered.com/wishlist/id/seu-perfil/', value: wish.url, oninput: (e) => { wish.url = e.target.value.trim(); } });
+
+  const group = (g) => {
+    const rows = g.items.map(([key, title, text]) => {
+      const input = h('input', { type: 'checkbox', checked: draft[key] !== false, onchange: (e) => { draft[key] = e.target.checked; if (g.master) syncMaster(); } });
+      return { key, node: h('label', { class: `switch${g.master && key !== g.master ? ' switch--sub' : ''}` }, input, h('span', { class: 'switch__ui', 'aria-hidden': 'true' }), h('span', { class: 'switch__txt' }, h('b', null, title), h('span', null, text))) };
+    });
+    const syncMaster = () => rows.forEach((r) => r.node.classList.toggle('is-off', draft[g.master] === false && r.key !== g.master));
+    if (g.master) syncMaster();
+    return h('section', { class: 'panel fgroup' },
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, g.title), h('span', { class: 'sub' }, g.text))),
+      h('div', { class: 'switches' }, rows.map((r) => r.node)),
+      g.wishlistUrl && h('div', { class: 'f' },
+        h('label', { class: 'legend' }, h('span', null, 'Endereço da sua lista de desejos na Steam')),
+        wishInput,
+        h('p', { class: 'hint' }, 'O botão "Ver na Steam" leva para este link, para quem quiser presentear. Deixe vazio para não mostrar o botão.')));
+  };
+
   body.replaceChildren(
-    h('section', { class: 'panel' },
-      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Recursos do site'), h('span', { class: 'sub' }, 'Desligar esconde o recurso no site sem apagar nada. Dá para ligar de novo quando quiser.'))),
-      h('div', { class: 'switches' },
-        FEATURE_INFO.map(([key, title, text]) =>
-          h('label', { class: 'switch' },
-            h('input', { type: 'checkbox', checked: draft[key] !== false, onchange: (e) => { draft[key] = e.target.checked; } }),
-            h('span', { class: 'switch__ui', 'aria-hidden': 'true' }),
-            h('span', { class: 'switch__txt' }, h('b', null, title), h('span', null, text))))),
-      h('div', { class: 'row row--req' }, reqBtn, reqMsg),
-      h('div', { class: 'actions' }, h('span', { class: 'hint' }), save)),
+    h('div', { class: 'fgroups' },
+      FEATURE_GROUPS.map(group),
+      h('section', { class: 'panel fgroup' },
+        h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Dados e manutenção'), h('span', { class: 'sub' }, 'Ferramentas gerais, que não mudam o visual do site.'))),
+        h('div', { class: 'f' }, h('span', { class: 'legend' }, h('span', null, 'Requisitos de sistema')),
+          h('div', { class: 'row row--req' }, reqBtn, reqMsg)),
+        h('div', { class: 'f' }, h('span', { class: 'legend' }, h('span', null, 'Backup do catálogo')),
+          h('p', { class: 'hint' }, 'O arquivo guarda todos os jogos (com nota, comentário e resenha), as redes sociais e os recursos. Guarde uma cópia de vez em quando.'),
+          h('label', { class: 'check' }, restoreSettings, 'Ao importar, restaurar também redes sociais e recursos do arquivo'),
+          h('div', { class: 'row row--req' }, exportBtn, importBtn, file, bkMsg))),
+      h('div', { class: 'actions actions--sticky' }, h('span', { class: 'hint' }, 'As mudanças só valem depois de salvar.'), save)),
   );
 }
 

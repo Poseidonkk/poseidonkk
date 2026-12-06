@@ -193,12 +193,16 @@ html.js-reveal .insights.in .bar__fill::after { animation: bar-sheen 5.6s ease-i
   background: linear-gradient(180deg, var(--line-strong) 0%, transparent 88%); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 
+/* Celular: barra fixa e compacta (logo, pesquisa e menu). Layout, cor e tema ficam dentro do menu. */
 @media (max-width: 720px) {
-  .topbar { position: static; backdrop-filter: none; }
+  .topbar { position: sticky; top: 0; backdrop-filter: none; background: color-mix(in srgb, var(--bg) 94%, transparent); }
+  .topbar__in { gap: 8px 10px; padding-block: 8px; flex-wrap: wrap; }
   .nav { display: none; }
+  .brand { min-width: 0; margin-right: auto; }
   .brand__logo { height: 40px; }
-  .tools { justify-content: flex-start; }
-  .search { flex-basis: 100%; max-width: none; order: -1; }
+  .tools { display: contents; }
+  .search { display: none; }
+  .topbar.search-open .search { display: flex; flex-basis: 100%; max-width: none; order: 5; }
 }
 
 /* Pesquisa: a seção mantém altura mínima para a página não "pular" quando poucos resultados restam. */
@@ -207,7 +211,7 @@ html.js-reveal .insights.in .bar__fill::after { animation: bar-sheen 5.6s ease-i
 main > section[id] { scroll-margin-top: 88px; }
 .library.is-searching { min-height: 100vh; }
 html, .library, .games { overflow-anchor: none; }
-@media (max-width: 720px) { main > section[id] { scroll-margin-top: 8px; } }
+@media (max-width: 720px) { main > section[id] { scroll-margin-top: 72px; } #socials { scroll-margin-top: 72px; } }
 
 /* Texto grande (ajuste do sistema/navegador) ou zoom: títulos quebram em vez de estourar a tela. */
 h1, h2, h3, .slide__title, .card__title, .shelf__name, .modal__title, .rank a span { overflow-wrap: anywhere; }
@@ -228,3 +232,12 @@ h1, h2, h3, .slide__title, .card__title, .shelf__name, .modal__title, .rank a sp
 .skeleton__row i { aspect-ratio: 2 / 3; border-radius: 18px; }
 .skeleton__row i:nth-child(n + 5) { display: none; }
 @keyframes skeleton-shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+
+/* Telas médias: os controles ficam numa linha só; a pesquisa encolhe no lugar de quebrar. */
+@media (min-width: 721px) {
+  .topbar__in { flex-wrap: nowrap; gap: 12px 20px; }
+  .tools { flex-wrap: nowrap; flex: 1 1 auto; }
+  .tools > * { flex: none; }
+  .tools > .search { flex: 1 1 120px; min-width: 120px; }
+}
+@media (min-width: 721px) and (max-width: 1100px) { .search kbd { display: none; } .brand__txt small { display: none; } }

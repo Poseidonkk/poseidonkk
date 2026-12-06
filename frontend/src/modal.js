@@ -2,7 +2,7 @@
 // A URL guarda o jogo aberto (#/jogo/ID), então o link pode ser compartilhado e o botão
 // "voltar" do navegador fecha o modal.
 
-import { state } from './store.js';
+import { state, featureOn } from './store.js';
 import { API_URL } from './api.js';
 import {
   h, icon, img, artEl, heroSrc, fmtRating, fmtHours, fmtDate, STATUS_LABEL, prefersReducedMotion,
@@ -24,7 +24,7 @@ export function setModalList(fn) { listFn = fn; }
 const siblings = () => {
   let list = listFn();
   let i = list.findIndex((x) => x.id === currentId);
-  if (i < 0) { list = state.games; i = list.findIndex((x) => x.id === currentId); } // aberto fora do filtro atual
+  if (i < 0) { list = state.wishlist.some((x) => x.id === currentId) ? state.wishlist : state.games; i = list.findIndex((x) => x.id === currentId); } // aberto fora do filtro atual
   return i < 0 ? { list: [], i: -1 } : { list, i };
 };
 
@@ -71,6 +71,13 @@ function navButton(dir) {
 
 // Requisitos de sistema (PC): duas colunas, mínimos e recomendados. Some se o recurso estiver desligado no admin
 // ou se a Steam não publicou requisitos para o jogo.
+// Resenha longa (opcional): parágrafos separados por linha em branco.
+function reviewBlock(g) {
+  const text = (g.review || '').trim();
+  if (!text || !featureOn('review')) return null;
+  return h('div', { class: 'modal__review' }, h('h3', null, 'Minha resenha'), text.split(/\n{2,}/).map((p) => h('p', null, p.trim())).filter((p) => p.textContent));
+}
+
 function requirementsBlock(g) {
   const r = g.requirements;
   if (state.features?.requirements === false || !r) return null;
@@ -148,10 +155,11 @@ function buildContent(g) {
             h('h2', { class: 'modal__title', id: 'modalTitle' }, g.name),
             byline && h('p', { class: 'modal__sub' }, byline),
           ),
-          g.rating != null && h('div', { class: 'modal__score' }, h('b', null, fmtRating(g.rating)), h('span', null, 'minha nota')),
+          g.rating != null && g.status !== 'wishlist' && h('div', { class: 'modal__score' }, h('b', null, fmtRating(g.rating)), h('span', null, 'minha nota')),
         ),
         g.genres.length > 0 && h('div', { class: 'modal__tags' }, g.genres.map((name) => h('span', { class: 'pill' }, name))),
         g.comment && h('div', { class: 'modal__comment' }, h('h3', null, 'Meu comentário'), h('p', null, g.comment)),
+        reviewBlock(g),
         g.description && h('p', { class: 'modal__desc' }, g.description),
         requirementsBlock(g),
         tiles.length > 0 && h('div', { class: 'modal__stats' }, tiles.map(([label, value]) => h('div', { class: 'tile' }, h('span', null, label), h('b', null, value)))),
@@ -161,7 +169,7 @@ function buildContent(g) {
 }
 
 function show(id, dir = 0) {
-  const g = state.games.find((x) => x.id === id);
+  const g = state.games.find((x) => x.id === id) || state.wishlist.find((x) => x.id === id);
   if (!g) {
     history.replaceState(null, '', location.pathname + location.search);
     return hide(true);

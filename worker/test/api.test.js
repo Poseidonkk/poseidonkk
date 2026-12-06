@@ -265,7 +265,8 @@ test('configurações públicas começam com o padrão', async () => {
   assert.equal(res.status, 200);
   const s = await res.json();
   assert.deepEqual(s.socials, []);
-  assert.deepEqual(s.features, { commentPreview: true, accentPicker: true, requirements: true });
+  assert.ok(Object.values(s.features).every((v) => v === true) && s.features.review && s.features.statsTimeline && s.features.wishlist);
+  assert.match(s.wishlistUrl, /^https:\/\/store\.steampowered\.com\/wishlist\//);
   assert.equal(res.headers.get('access-control-allow-origin'), 'https://dono.github.io');
 });
 
@@ -522,4 +523,50 @@ test('banco antigo sem a coluna requirements: ela é criada na primeira leitura'
   assert.equal(list.length, 1);
   assert.equal(list[0].requirements, null);
   assert.equal((await old.prepare('PRAGMA table_info(games)').all()).results.some((c) => c.name === 'requirements'), true);
+});
+
+test('lista de desejos e resenha: status novo, resenha só muda quando enviada', async () => {
+  let res = await call('/api/games', { method: 'POST', auth: true, body: { name: 'Quero Jogar', status: 'wishlist', review: 'Texto longo da resenha.' } });
+  assert.equal(res.status, 201);
+  const g = await res.json();
+  assert.equal(g.status, 'wishlist');
+  assert.equal(g.review, 'Texto longo da resenha.');
+  // PUT sem o campo "review" mantém a resenha
+  res = await call(`/api/games/${g.id}`, { method: 'PUT', auth: true, body: { name: 'Quero Jogar', status: 'backlog' } });
+  assert.equal((await res.json()).review, 'Texto longo da resenha.');
+  // PUT com "review" vazio apaga
+  res = await call(`/api/games/${g.id}`, { method: 'PUT', auth: true, body: { name: 'Quero Jogar', status: 'backlog', review: '' } });
+  assert.equal((await res.json()).review, null);
+  res = await call('/api/games', { method: 'POST', auth: true, body: { name: 'X', review: 'a'.repeat(12001) } });
+  assert.equal(res.status, 400);
+});
+
+test('lista de desejos: link configurável e validado', async () => {
+  let res = await call('/api/admin/settings', { method: 'PUT', auth: true, body: { socials: [], wishlistUrl: 'https://store.steampowered.com/wishlist/id/outro/' } });
+  assert.equal(res.status, 200);
+  assert.equal((await (await call('/api/settings')).json()).wishlistUrl, 'https://store.steampowered.com/wishlist/id/outro/');
+  res = await call('/api/admin/settings', { method: 'PUT', auth: true, body: { socials: [], wishlistUrl: 'javascript:alert(1)' } });
+  assert.equal(res.status, 400);
+  res = await call('/api/admin/settings', { method: 'PUT', auth: true, body: { socials: [], wishlistUrl: '' } });
+  assert.equal((await (await call('/api/settings')).json()).wishlistUrl, '');
+});
+
+test('backup: exporta, importa sem duplicar e exige login', async () => {
+  assert.equal((await call('/api/admin/export')).status, 401);
+  const bk = await (await call('/api/admin/export', { auth: true })).json();
+  assert.equal(bk.app, 'poseidonkk');
+  assert.ok(bk.games.length > 0);
+  const before = (await (await call('/api/games')).json()).length;
+  // reimportar o mesmo arquivo atualiza, não duplica
+  let res = await call('/api/admin/import', { method: 'POST', auth: true, body: bk });
+  const r = await res.json();
+  assert.equal(r.created, 0);
+  assert.equal(r.updated, before);
+  assert.equal((await (await call('/api/games')).json()).length, before);
+  // jogo novo + jogo inválido
+  res = await call('/api/admin/import', { method: 'POST', auth: true, body: { games: [{ name: 'Novo do backup', status: 'playing', rating: 8 }, { name: '', rating: 99 }] } });
+  const r2 = await res.json();
+  assert.equal(r2.created, 1);
+  assert.equal(r2.failed.length, 1);
+  assert.equal((await call('/api/admin/import', { method: 'POST', auth: true, body: { games: 'x' } })).status, 400);
 });

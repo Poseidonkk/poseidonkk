@@ -10,9 +10,16 @@ export const NETWORKS = [
   'discord', 'telegram', 'steam', 'github', 'reddit', 'spotify', 'linkedin', 'website',
 ];
 
+// Cada recurso é uma chave ligada/desligada no painel (aba Recursos). Tudo começa ligado.
+export const FEATURE_KEYS = [
+  'commentPreview', 'accentPicker', 'requirements', 'review', 'wishlist',
+  'stats', 'statsStrip', 'statsStatus', 'statsGenres', 'statsTop', 'statsBands', 'statsHours', 'statsDecades', 'statsYears', 'statsTimeline',
+];
+
 export const DEFAULT_SETTINGS = {
   socials: [],
-  features: { commentPreview: true, accentPicker: true, requirements: true },
+  features: Object.fromEntries(FEATURE_KEYS.map((k) => [k, true])),
+  wishlistUrl: 'https://store.steampowered.com/wishlist/id/tonirj/',
 };
 
 const MAX_SOCIALS = 40;
@@ -60,18 +67,30 @@ export function validateSettings(b) {
   for (const key of Object.keys(features)) {
     if (b.features && key in b.features) features[key] = b.features[key] === true;
   }
-  return { errors, value: { socials, features } };
+  // Link da lista de desejos da Steam (vazio = sem botão no site).
+  let wishlistUrl = DEFAULT_SETTINGS.wishlistUrl;
+  if ('wishlistUrl' in b) {
+    const raw = String(b.wishlistUrl ?? '').trim();
+    if (!raw) wishlistUrl = '';
+    else {
+      const u = cleanUrl(raw);
+      if (!u || !u.startsWith('https://')) errors.push('Lista de desejos: use um endereço https:// completo.');
+      else wishlistUrl = u;
+    }
+  }
+  return { errors, value: { socials, features, wishlistUrl } };
 }
 
 export async function getSettings(db) {
   await ensureSchema(db);
   const { results } = await db.prepare('SELECT key, value FROM settings').all();
-  const out = { socials: [...DEFAULT_SETTINGS.socials], features: { ...DEFAULT_SETTINGS.features } };
+  const out = { socials: [...DEFAULT_SETTINGS.socials], features: { ...DEFAULT_SETTINGS.features }, wishlistUrl: DEFAULT_SETTINGS.wishlistUrl };
   for (const row of results) {
     try {
       const v = JSON.parse(row.value);
       if (row.key === 'socials' && Array.isArray(v)) out.socials = v;
       if (row.key === 'features' && v && typeof v === 'object') out.features = { ...out.features, ...v };
+      if (row.key === 'wishlistUrl' && typeof v === 'string') out.wishlistUrl = v;
     } catch { /* valor corrompido: usa o padrão */ }
   }
   return out;
@@ -81,7 +100,7 @@ export async function saveSettings(db, value) {
   await ensureSchema(db);
   const up = (key, v) =>
     db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, JSON.stringify(v));
-  await db.batch([up('socials', value.socials), up('features', value.features)]);
+  await db.batch([up('socials', value.socials), up('features', value.features), up('wishlistUrl', value.wishlistUrl)]);
 }
 
 // ---------- visitas ----------
@@ -125,7 +144,7 @@ export function isSiteOrigin(request, env) {
 
 // ---------- compartilhamento ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const STATUS = { completed: 'Finalizado', playing: 'Em andamento', occasional: 'Ocasional', abandoned: 'Abandonado', backlog: 'Na fila' };
+const STATUS = { completed: 'Finalizado', playing: 'Em andamento', occasional: 'Ocasional', abandoned: 'Abandonado', backlog: 'Na fila', wishlist: 'Lista de desejos' };
 const httpsOnly = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : '');
 
 export function siteUrl(env) {

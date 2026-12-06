@@ -11,8 +11,10 @@ export const state = {
   year: '', // ano de conclusão (vem das estatísticas)
   decade: '', // década de lançamento
   band: '', // faixa de nota
-  features: { commentPreview: true, accentPicker: true, requirements: true },
+  features: {}, // recurso ausente = ligado (veja featureOn)
   socials: [],
+  wishlist: [], // jogos com status 'wishlist': ficam fora da biblioteca, das estatísticas e dos destaques
+  wishlistUrl: '',
 };
 
 export function set(patch) {
@@ -21,3 +23,6 @@ export function set(patch) {
 }
 
 export const subscribe = (fn) => listeners.add(fn);
+
+// Recursos do painel admin: só está desligado quando vem explicitamente como false.
+export const featureOn = (key) => state.features?.[key] !== false;

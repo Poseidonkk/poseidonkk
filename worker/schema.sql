@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS games (
   rating        REAL CHECK (rating IS NULL OR (rating >= 0 AND rating <= 10)),
   comment       TEXT,
   status        TEXT    NOT NULL DEFAULT 'backlog'
-                CHECK (status IN ('completed','playing','occasional','abandoned','backlog')),
+                CHECK (status IN ('completed','playing','occasional','abandoned','backlog','wishlist')),
   is_favorite   INTEGER NOT NULL DEFAULT 0,
   is_featured   INTEGER NOT NULL DEFAULT 0,   -- destaque principal (no máximo um)
   completed_100 INTEGER NOT NULL DEFAULT 0,
@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS games (
   started_at    TEXT,                 -- AAAA-MM-DD (opcional)
   finished_at   TEXT,                 -- AAAA-MM-DD (opcional)
   requirements  TEXT,                 -- requisitos de sistema em JSON {min:[{l,v}], rec:[{l,v}]}
+  review        TEXT,                 -- resenha longa (além do comentário curto)
   created_at    TEXT    NOT NULL DEFAULT (datetime('now')),
   updated_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );

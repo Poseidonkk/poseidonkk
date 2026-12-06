@@ -6,6 +6,7 @@ import { getSession, requireAdmin, startLogin, finishLogin, logoutCookie, cookie
 import { steamStatus, linkProfile, linkById, openIdUrl, verifyOpenId } from './lib/steam-link.js';
 import { validateGame, listGames, getGame, createGame, updateGame, deleteGame } from './lib/games.js';
 import { searchGames, getApp, syncHours, syncRequirements } from './lib/steam.js';
+import { exportBackup, importBackup } from './lib/backup.js';
 import { validateSettings, getSettings, saveSettings, recordHit, getVisits, isSiteOrigin, sharePage } from './lib/site.js';
 
 export default {
@@ -97,6 +98,13 @@ async function route(request, env) {
     await saveSettings(env.DB, value);
     return json(await getSettings(env.DB));
   }
+  if (pathname === '/api/admin/export' && method === 'GET') {
+    return json(await exportBackup(env.DB), 200, { 'cache-control': 'no-store', 'content-disposition': `attachment; filename="poseidonkk-backup-${new Date().toISOString().slice(0, 10)}.json"` });
+  }
+  if (pathname === '/api/admin/import' && method === 'POST') {
+    const r = await importBackup(env.DB, await readJson(request));
+    return r.error ? error(400, r.error) : json(r);
+  }
   if (pathname === '/api/admin/visits' && method === 'GET') return json(await getVisits(env.DB), 200, { 'cache-control': 'no-store' });
 
   // Conta Steam: vincular pelo link do perfil ou por "Entrar com a Steam" (OpenID).
@@ -135,6 +143,7 @@ async function route(request, env) {
       return json(await getGame(env.DB, id), 201);
     } catch (e) {
       if (/UNIQUE/i.test(String(e.message))) return error(409, 'Este jogo já está na biblioteca.');
+      if (/CHECK/i.test(String(e.message))) return error(409, 'O banco ainda não aceita este status. Rode a migração 002 (veja migrations/).');
       throw e;
     }
   }
@@ -148,6 +157,7 @@ async function route(request, env) {
       if (!(await updateGame(env.DB, id, value))) return error(404, 'Jogo não encontrado.');
     } catch (e) {
       if (/UNIQUE/i.test(String(e.message))) return error(409, 'Já existe outro jogo com esse Steam App ID.');
+      if (/CHECK/i.test(String(e.message))) return error(409, 'O banco ainda não aceita este status. Rode a migração 002 (veja migrations/).');
       throw e;
     }
     return json(await getGame(env.DB, id));
