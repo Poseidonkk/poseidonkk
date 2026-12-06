@@ -3,6 +3,7 @@
 // O tempo de cada slide é um temporizador próprio (pausa ao passar o mouse ou focar por teclado).
 
 import { h, icon, img, artEl, heroSrc, fmtRating, excerpt, STATUS_LABEL } from './util.js';
+import { reduceMotion } from './util.js';
 
 const FEATURED_MS = 9000;
 const NORMAL_MS = 6000;
@@ -29,7 +30,7 @@ function buildSlide({ game: g, featured, rank }, i, total) {
   const wide = g.header_image || g.cover_image;
   const big = heroSrc(g);
   const bgSrc = wide || big;
-  const bg = img(bgSrc, { eager: true, fallbacks: [g.cover_image, big].filter((u) => u && u !== bgSrc) });
+  const bg = img(bgSrc, { eager: true, w: 1600, sizes: '100vw', fallbacks: [g.cover_image, big].filter((u) => u && u !== bgSrc) });
   if (bg) {
     // Imagem pequena esticada ficaria serrilhada: suaviza só nesse caso.
     bg.addEventListener('load', () => bg.classList.toggle('is-lowres', bg.naturalWidth < 1000));
@@ -41,7 +42,7 @@ function buildSlide({ game: g, featured, rank }, i, total) {
     }
   }
   const posterSrc = g.cover_image || g.header_image || big;
-  const poster = img(posterSrc, { eager: true, fallbacks: [g.header_image, g.cover_image].filter((u) => u && u !== posterSrc) });
+  const poster = img(posterSrc, { eager: true, w: 420, fallbacks: [g.header_image, g.cover_image].filter((u) => u && u !== posterSrc) });
   const idx = `${String(i + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
 
   const body = [
@@ -191,7 +192,7 @@ export function mountHero(root, games) {
     tabs[index].focus();
   });
 
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !reduceMotion()) {
     let raf = 0;
     stage.addEventListener('pointermove', (e) => {
       if (raf) return;

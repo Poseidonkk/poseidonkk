@@ -158,6 +158,18 @@ function renderEditor(game) {
   q.publisher = text(g.publisher, { maxlength: 200 });
   q.release_date = date(g.release_date);
   q.genres = text((g.genres || []).join(', '), { placeholder: 'RPG de ação, Aventura' });
+  q.tags = text((g.tags || []).join(', '), { placeholder: 'co-op, para relaxar, jogar com amigos' });
+  q.screenshots = null; // só é enviado quando o jogo é (re)importado da Steam; senão o servidor mantém as capturas atuais
+  const shotsText = (n) => (n ? `${n} captura${n === 1 ? '' : 's'} de tela da Steam ${n === 1 ? 'guardada' : 'guardadas'}.` : 'Sem capturas de tela da Steam (use "Buscar requisitos e capturas" na aba Recursos, ou importe o jogo de novo).');
+  q.shotsNote = h('span', { class: 'hint' }, shotsText((g.screenshots || []).length));
+  // Etiquetas já usadas em outros jogos, para tocar e adicionar (evita escrever "Co-op" e "coop" por engano).
+  const known = new Map();
+  for (const x of state.games) for (const t of x.tags || []) known.set(t, (known.get(t) || 0) + 1);
+  const suggestions = [...known].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t]) =>
+    h('button', { type: 'button', class: 'chip-add', onclick: () => {
+      const cur = q.tags.value.split(',').map((x) => x.trim()).filter(Boolean);
+      if (!cur.some((x) => x.toLowerCase() === t.toLowerCase())) q.tags.value = [...cur, t].join(', ');
+    } }, `+ ${t}`));
   q.description = h('textarea', { class: 'textarea', maxlength: 4000 }, g.description || '');
   q.comment = h('textarea', { class: 'textarea', maxlength: 4000, placeholder: 'O que você achou do jogo?' }, g.comment || '');
   q.review = h('textarea', { class: 'textarea textarea--tall', maxlength: 12000, placeholder: 'Opinião mais completa (opcional). Separe parágrafos com uma linha em branco.' }, g.review || '');
@@ -198,6 +210,8 @@ function renderEditor(game) {
     q.description.value = d.description || '';
     q.genres.value = (d.genres || []).join(', ');
     q.requirements = d.requirements || null; // vai junto ao salvar (não aparece no formulário)
+    q.screenshots = Array.isArray(d.screenshots) ? d.screenshots : null; // idem: capturas de tela da Steam
+    if (q.shotsNote) q.shotsNote.textContent = shotsText(q.screenshots?.length ?? 0);
     q.cover_image.value = d.cover_image || '';
     q.header_image.value = d.header_image || '';
     q.steam_url.value = d.steam_url || '';
@@ -218,7 +232,10 @@ function renderEditor(game) {
     field('Desenvolvedora', q.developer, { cls: 'f--6', optional: true }),
     field('Publicadora', q.publisher, { cls: 'f--6', optional: true }),
     field('Gêneros', q.genres, { hint: 'Separe por vírgula.', optional: true }),
+    field('Etiquetas', q.tags, { hint: 'Suas marcas pessoais, separadas por vírgula (até 12). Aparecem nos cards e viram um filtro no site.', optional: true }),
+    suggestions.length > 0 && h('div', { class: 'row row--chips' }, suggestions),
     field('Descrição', q.description, { optional: true }),
+    q.shotsNote,
 
     h('div', { class: 'f' },
       h('span', { class: 'legend' }, h('span', null, 'Imagens')),
@@ -308,6 +325,8 @@ function payload(q) {
     hours_played: num(q.hours_played), hours_source: q.hours_source.checked ? 'steam' : 'manual',
     started_at: q.started_at.value, finished_at: q.finished_at.value,
     genres: q.genres.value.split(',').map((s) => s.trim()).filter(Boolean),
+    tags: q.tags.value.split(',').map((s) => s.trim()).filter(Boolean),
+    ...(q.screenshots ? { screenshots: q.screenshots } : {}),
     ...(q.requirements ? { requirements: q.requirements } : {}), // sem importação nova, o servidor mantém os requisitos que já existem
   };
 }
@@ -555,14 +574,19 @@ async function renderSocialsTab(body) {
 
 // Recursos agrupados por área do site. [chave, título, explicação]
 const FEATURE_GROUPS = [
+  { title: 'Desempenho', text: 'Carregamento das imagens.', items: [
+    ['fastImages', 'Imagens otimizadas', 'As capas da Steam passam por um serviço gratuito (images.weserv.nl) que entrega o tamanho certo em WebP, bem mais leve. Se o serviço falhar, o site usa a imagem original. Desligue se preferir que nenhum serviço de terceiros receba o endereço das imagens.'],
+  ] },
   { title: 'Topo do site', text: 'Cabeçalho e controles do visitante.', items: [
     ['accentPicker', 'Seletor de cor de destaque', 'Mostra o botão para o visitante escolher a cor de destaque (fica salvo só no navegador dele).'],
   ] },
   { title: 'Biblioteca e cards', text: 'A grade de jogos com nota.', items: [
+    ['tags', 'Etiquetas pessoais', 'Mostra as etiquetas nos cards e na janela do jogo, e o filtro "Etiqueta". Desligar só esconde; as etiquetas continuam salvas.'],
     ['commentPreview', 'Prévia do comentário nos cards', 'Ao passar o mouse sobre um card, mostra um trecho do seu comentário sobre a capa (só no computador).'],
   ] },
   { title: 'Janela do jogo', text: 'O que aparece ao abrir um jogo.', items: [
     ['review', 'Resenha', 'Mostra o campo "Minha resenha" (texto longo, além do comentário curto). Desligar só esconde; o texto continua salvo.'],
+    ['screenshots', 'Capturas de tela', 'Mostra a galeria de capturas de tela (vindas da própria Steam) na janela do jogo. Desligar só esconde; os endereços continuam salvos.'],
     ['requirements', 'Requisitos de sistema', 'Mostra os requisitos mínimos e recomendados de PC (quando a Steam informa). Desligar só esconde; os dados continuam salvos.'],
   ] },
   { title: 'Lista de desejos', text: 'Seção separada, com jogos que você ainda não jogou (sem nota).', items: [
@@ -622,7 +646,7 @@ async function renderFeaturesTab(body) {
     } finally {
       reqBtn.disabled = false;
     }
-  } }, 'Buscar requisitos dos jogos');
+  } }, 'Buscar requisitos e capturas dos jogos');
 
   // Backup: baixa tudo em um arquivo JSON ou restaura de um arquivo (sem apagar o que já existe).
   const bkMsg = h('span', { class: 'hint', role: 'status' });
@@ -682,7 +706,7 @@ async function renderFeaturesTab(body) {
       FEATURE_GROUPS.map(group),
       h('section', { class: 'panel fgroup' },
         h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Dados e manutenção'), h('span', { class: 'sub' }, 'Ferramentas gerais, que não mudam o visual do site.'))),
-        h('div', { class: 'f' }, h('span', { class: 'legend' }, h('span', null, 'Requisitos de sistema')),
+        h('div', { class: 'f' }, h('span', { class: 'legend' }, h('span', null, 'Requisitos de sistema e capturas de tela')),
           h('div', { class: 'row row--req' }, reqBtn, reqMsg)),
         h('div', { class: 'f' }, h('span', { class: 'legend' }, h('span', null, 'Backup do catálogo')),
           h('p', { class: 'hint' }, 'O arquivo guarda todos os jogos (com nota, comentário e resenha), as redes sociais e os recursos. Guarde uma cópia de vez em quando.'),

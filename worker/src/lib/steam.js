@@ -5,7 +5,7 @@
 
 import { HttpError } from './http.js';
 import { getLinkedSteam } from './steam-link.js';
-import { ensureGameColumns } from './games.js';
+import { ensureGameColumns, cleanShotUrls } from './games.js';
 
 const UA = { 'user-agent': 'Poseidonkk/1.0 (biblioteca pessoal)' };
 const cached = (ttl) => ({ headers: UA, cf: { cacheTtl: ttl, cacheEverything: true } });
@@ -114,6 +114,7 @@ export async function getApp(env, appid) {
     hours_played: minutes != null ? toHours(minutes) : null,
     hours_source: minutes != null ? 'steam' : 'manual',
     requirements: parseRequirements(d.pc_requirements),
+    screenshots: cleanShotUrls(d.screenshots),
   };
 }
 
@@ -148,23 +149,27 @@ const REQ_BATCH = 20;
 export async function syncRequirements(env) {
   await ensureGameColumns(env.DB);
   const { results } = await env.DB
-    .prepare('SELECT id, steam_app_id FROM games WHERE steam_app_id IS NOT NULL AND requirements IS NULL ORDER BY id LIMIT ?')
+    .prepare('SELECT id, steam_app_id FROM games WHERE steam_app_id IS NOT NULL AND (requirements IS NULL OR screenshots IS NULL) ORDER BY id LIMIT ?')
     .bind(REQ_BATCH).all();
   const stmts = [];
   let found = 0;
   for (const g of results) {
     let reqs = null;
-    const res = await fetch(`https://store.steampowered.com/api/appdetails?appids=${g.steam_app_id}&filters=pc_requirements&l=brazilian&cc=br`, cached(3600)).catch(() => null);
+    let shots = [];
+    const res = await fetch(`https://store.steampowered.com/api/appdetails?appids=${g.steam_app_id}&filters=pc_requirements,screenshots&l=brazilian&cc=br`, cached(3600)).catch(() => null);
     if (res && res.ok) {
       const body = await res.json().catch(() => null);
       const entry = body?.[g.steam_app_id];
-      if (entry?.success) reqs = parseRequirements(entry.data?.pc_requirements); // sem requisitos publicados = vazio (não tenta de novo)
+      if (entry?.success) {
+        reqs = parseRequirements(entry.data?.pc_requirements); // sem requisitos publicados = vazio (não tenta de novo)
+        shots = cleanShotUrls(entry.data?.screenshots);
+      }
     }
     if (!reqs) continue; // a Steam falhou agora: tenta de novo na próxima vez
     if (reqs.min.length || reqs.rec.length) found++;
-    stmts.push(env.DB.prepare('UPDATE games SET requirements = ? WHERE id = ?').bind(JSON.stringify(reqs), g.id));
+    stmts.push(env.DB.prepare('UPDATE games SET requirements = COALESCE(requirements, ?), screenshots = COALESCE(screenshots, ?) WHERE id = ?').bind(JSON.stringify(reqs), JSON.stringify(shots), g.id));
   }
   if (stmts.length) await env.DB.batch(stmts);
-  const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM games WHERE steam_app_id IS NOT NULL AND requirements IS NULL').first();
+  const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM games WHERE steam_app_id IS NOT NULL AND (requirements IS NULL OR screenshots IS NULL)').first();
   return { checked: results.length, found, remaining: left?.n ?? 0 };
 }

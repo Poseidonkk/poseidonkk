@@ -1,3 +1,4 @@
+import { reduceMotion } from './util.js';
 // Barra do celular: menu suspenso (links + layout, cor e tema) e pesquisa que abre sob demanda.
 // No computador nada disso aparece: os controles voltam para a barra superior.
 export function initMobileNav() {
@@ -25,7 +26,7 @@ export function initMobileNav() {
     else {
       panel.classList.remove('is-open');
       const done = () => { if (!open) panel.hidden = true; };
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 200);
+      if (reduceMotion()) done(); else setTimeout(done, 200);
       if (restoreFocus) btn.focus();
     }
   };

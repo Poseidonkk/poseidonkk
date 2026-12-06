@@ -13,7 +13,7 @@ export function renderShelf(section, row, games) {
   row.replaceChildren(
     ...list.map((g) =>
       h('a', { class: 'shelf__card', href: `#/jogo/${g.id}` },
-        h('span', { class: 'shelf__media' }, artEl(g), img(g.header_image || g.cover_image, { fallbacks: [g.cover_image] }),
+        h('span', { class: 'shelf__media' }, artEl(g), img(g.header_image || g.cover_image, { fallbacks: [g.cover_image], w: 420 }),
           h('span', { class: 'shelf__badge' }, h('i'), STATUS_LABEL.playing)),
         h('span', { class: 'shelf__name' }, g.name),
         h('span', { class: 'shelf__meta' }, [g.genres[0], g.hours_played ? fmtHours(g.hours_played) : null].filter(Boolean).join(' · ') || ' '),
@@ -56,7 +56,7 @@ function setupScrolling(section, row) {
     const card = row.querySelector('.shelf__card');
     const gap = parseFloat(getComputedStyle(row).columnGap) || 18;
     const by = Math.max(card ? card.offsetWidth + gap : 300, row.clientWidth * 0.7);
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = prefersReducedMotion();
     loop.beforeStep(dir, by);
     row.scrollBy({ left: dir * by, behavior: reduce ? 'auto' : 'smooth' });
   };

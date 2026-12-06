@@ -1,3 +1,4 @@
+import { reduceMotion } from './util.js';
 // Tema (escuro, AMOLED, claro) e layout dos cards, salvos no navegador.
 
 const THEME_COLORS = { dark: '#070B14', amoled: '#000000', light: '#F3F6FC' };
@@ -15,7 +16,7 @@ export function initTheme() {
 
   let fadeTimer;
   const apply = (theme, animate = false) => {
-    if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (animate && !reduceMotion()) {
       document.documentElement.classList.add('theme-fade'); // transição só durante a troca (não pesa no resto do tempo)
       clearTimeout(fadeTimer);
       fadeTimer = setTimeout(() => document.documentElement.classList.remove('theme-fade'), 380);

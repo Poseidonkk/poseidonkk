@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Poseidonkk · Game Library</title>
   <meta name="description" content="Minha biblioteca pessoal de jogos, com notas, comentários e estatísticas.">
-  <meta name="theme-color" content="#070B14">
+  <meta name="theme-color" content="#070B14" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F3F6FC" media="(prefers-color-scheme: light)">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="author" content="Poseidonkk">
   <link rel="canonical" href="https://poseidonkk.github.io/poseidonkk/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Poseidonkk">
@@ -21,9 +24,19 @@
   <meta name="twitter:title" content="Poseidonkk · Game Library">
   <meta name="twitter:description" content="Minha biblioteca pessoal de jogos, com notas, comentários e estatísticas.">
   <meta name="twitter:image" content="https://poseidonkk.github.io/poseidonkk/og-image.png">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"WebSite","name":"Poseidonkk · Game Library","alternateName":"Poseidonkk","url":"https://poseidonkk.github.io/poseidonkk/","inLanguage":"pt-BR","description":"Minha biblioteca pessoal de jogos, com notas, comentários e estatísticas."}
+  </script>
+  <link rel="preconnect" href="https://images.weserv.nl">
+  <link rel="preconnect" href="https://cdn.cloudflare.steamstatic.com">
+  <link rel="preconnect" href="https://shared.fastly.steamstatic.com">
   <link rel="icon" type="image/png" href="./favicon.png">
   <link rel="apple-touch-icon" href="./favicon.png">
   <link rel="manifest" href="./manifest.webmanifest">
+  <script>
+    // Preferência de movimento reduzido (botão do rodapé): vale antes da primeira pintura.
+    try { if (localStorage.getItem('pk-motion') === 'reduce') document.documentElement.dataset.motion = 'reduce'; } catch (e) {}
+  </script>
   <script>
     // Aplica o tema salvo antes da primeira pintura, para não piscar.
     (function () {
@@ -167,10 +180,11 @@
       <div class="toolbar">
         <div class="toolbar__title">
           <h2 id="libTitle">Todos os jogos</h2>
-          <span class="count" id="resultCount"></span>
+          <span class="count" id="resultCount" role="status" aria-live="polite" aria-atomic="true"></span>
         </div>
         <div class="selects">
           <label class="select"><span class="sr">Gênero</span><select id="genre"></select></label>
+          <label class="select" hidden><span class="sr">Etiqueta</span><select id="tag"></select></label>
           <label class="select"><span class="sr">Ordenar por</span><select id="sort"></select></label>
           <button type="button" class="rand" id="randomBtn" title="Abrir um jogo qualquer da lista atual (tecla R)">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5"/><circle cx="15.5" cy="8.5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="8.5" cy="15.5" r="1.5"/><circle cx="15.5" cy="15.5" r="1.5"/></svg>
@@ -214,6 +228,7 @@
           <a href="#biblioteca">Biblioteca</a>
           <a href="#estatisticas">Estatísticas</a>
           <a href="#top">Voltar ao topo</a>
+          <button type="button" class="footer__btn" id="motionBtn" aria-pressed="false" title="Desliga animações, rolagem suave e o carrossel automático">Reduzir animações</button>
         </nav>
         <div class="socials" id="socials" aria-label="Redes sociais" hidden></div>
         <span>Poseidonkk · biblioteca pessoal · dados dos jogos via Steam</span>

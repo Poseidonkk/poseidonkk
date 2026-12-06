@@ -312,3 +312,64 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   .mnav__tools .accent__pop { left: 0; right: 0; top: calc(100% + 6px); width: auto; transform-origin: top center; }
 }
 .wish__top .count { letter-spacing: 0; white-space: nowrap; }
+
+/* ---------- Etiquetas ---------- */
+.card__labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.card__labels i { font-style: normal; font-size: 0.6875rem; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-pill); color: var(--highlight); background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card__labels i.more { color: var(--muted); background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.pill--tag { cursor: pointer; color: var(--highlight); transition: background-color 140ms var(--ease-out), transform 120ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .pill--tag:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); } }
+.pill--tag:active { transform: scale(0.96); }
+.pill--tag:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+
+/* ---------- Capturas de tela ---------- */
+.shots { display: grid; gap: 12px; }
+.shots h3 { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--highlight); }
+.shots__stage { position: relative; margin: 0; aspect-ratio: 16 / 9; border-radius: var(--radius-m); overflow: hidden; background: var(--surface-2); box-shadow: 0 0 0 1px var(--line); }
+.shots__stage:fullscreen { border-radius: 0; background: #000; }
+.shots__img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 240ms var(--ease-out); }
+.shots__stage:fullscreen .shots__img { object-fit: contain; }
+.shots__img.is-in { opacity: 1; }
+.shots__nav, .shots__full { position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff; background: rgba(7, 11, 20, 0.62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); transition: background-color 140ms, transform 120ms var(--ease-out); }
+.shots__nav { top: 50%; margin-top: -20px; } .shots__nav--prev { left: 10px; } .shots__nav--next { right: 10px; }
+.shots__full { top: 10px; right: 10px; width: 36px; height: 36px; }
+.shots__nav:active, .shots__full:active { transform: scale(0.92); }
+@media (hover: hover) and (pointer: fine) { .shots__nav:hover, .shots__full:hover { background: rgba(7, 11, 20, 0.85); } }
+.shots__n { position: absolute; left: 10px; bottom: 10px; padding: 3px 10px; border-radius: var(--radius-pill); font-size: 0.75rem; font-variant-numeric: tabular-nums; color: #fff; background: rgba(7, 11, 20, 0.62); }
+.shots__strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.shots__thumb { flex: none; width: 116px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; scroll-snap-align: start; background: var(--surface-2); opacity: 0.62; box-shadow: 0 0 0 1px var(--line); transition: opacity 160ms, box-shadow 160ms; }
+.shots__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.shots__thumb[aria-current='true'] { opacity: 1; box-shadow: 0 0 0 2px var(--accent); }
+@media (hover: hover) and (pointer: fine) { .shots__thumb:hover { opacity: 1; } }
+.shots button:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .shots__img { transition: none; } }
+.pill--tag { border: 0; background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* ---------- Acessibilidade ---------- */
+.footer__btn { font: inherit; color: inherit; padding: 0; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+.footer__btn[aria-pressed='true'] { color: var(--highlight); text-decoration-color: currentColor; }
+.footer__btn:focus-visible { outline: 2px solid var(--highlight); outline-offset: 3px; border-radius: 4px; }
+/* Botão do rodapé "Reduzir animações" ligado: nada se mexe sozinho. */
+html[data-motion='reduce'], html[data-motion='reduce'] body { scroll-behavior: auto !important; }
+html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important;
+}
+/* Pedido de mais contraste no sistema: bordas e textos secundários mais fortes. */
+@media (prefers-contrast: more) {
+  :root { --line: color-mix(in srgb, var(--text) 38%, transparent); --line-strong: color-mix(in srgb, var(--text) 60%, transparent); --muted: var(--text-2); }
+  .card__media, .chip, .select, .search { box-shadow: 0 0 0 1px var(--line-strong); }
+}
+/* Modo de cores forçadas (Windows alto contraste): mantém anéis, foco e bordas visíveis. */
+@media (forced-colors: active) {
+  .ring__arc { stroke: Highlight; }
+  .ring__track { stroke: GrayText; }
+  .chip[aria-pressed='true'], .menu-btn[aria-expanded='true'] { outline: 2px solid Highlight; }
+  .card, .chip, .btn, .social, .shots__thumb { border: 1px solid CanvasText; }
+  .shots__thumb[aria-current='true'] { outline: 3px solid Highlight; }
+}
+
+/* Alvos de toque com pelo menos 44 px em telas de toque. */
+@media (pointer: coarse) {
+  .footer__nav a, .footer__btn { display: inline-flex; align-items: center; min-height: 44px; }
+  .panel li > a, .panel li > button { min-height: 44px; }
+}

@@ -5,7 +5,7 @@
 import { state, featureOn } from './store.js';
 import { API_URL } from './api.js';
 import {
-  h, icon, img, artEl, heroSrc, fmtRating, fmtHours, fmtDate, STATUS_LABEL, prefersReducedMotion,
+  h, icon, img, resized, artEl, heroSrc, fmtRating, fmtHours, fmtDate, STATUS_LABEL, prefersReducedMotion,
 } from './util.js';
 
 let dlg;
@@ -15,6 +15,8 @@ let closeTimer = 0;
 let dismissed = false; // o arrasto para baixo já tirou o modal da tela: fecha sem repetir a animação
 let currentId = null;
 const BASE_TITLE = document.title;
+const descMeta = document.querySelector('meta[name="description"]');
+const BASE_DESC = descMeta?.content || '';
 
 const ROUTE = /^#\/jogo\/(\d+)$/;
 
@@ -71,6 +73,47 @@ function navButton(dir) {
 
 // Requisitos de sistema (PC): duas colunas, mínimos e recomendados. Some se o recurso estiver desligado no admin
 // ou se a Steam não publicou requisitos para o jogo.
+// Capturas de tela da Steam: imagem grande + faixa de miniaturas. Só aparece se o jogo tiver capturas e o recurso estiver ligado.
+const shotThumb = (u) => u.replace('.1920x1080.', '.600x338.');
+function shotsBlock(g) {
+  const list = Array.isArray(g.screenshots) ? g.screenshots : [];
+  if (!featureOn('screenshots') || !list.length) return null;
+  let cur = 0;
+  const big = h('img', { class: 'shots__img', alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
+  const count = h('span', { class: 'shots__n', 'aria-live': 'polite' });
+  const thumbs = list.map((u, i) =>
+    h('button', { type: 'button', class: 'shots__thumb', 'aria-label': `Ver captura ${i + 1} de ${list.length}`, onclick: () => pick(i) },
+      img(shotThumb(u), { fallbacks: [u], w: 240 })));
+  const strip = list.length > 1 ? h('div', { class: 'shots__strip' }, thumbs) : null;
+  function pick(i) {
+    cur = (i + list.length) % list.length;
+    big.classList.remove('is-in');
+    big.onerror = () => { big.onerror = null; big.src = list[cur]; };
+    big.onload = () => big.classList.add('is-in');
+    big.src = resized(list[cur], 1280);
+    big.alt = `Captura de tela ${cur + 1} de ${list.length} de ${g.name}`;
+    count.textContent = `${cur + 1} / ${list.length}`;
+    thumbs.forEach((t, k) => { t.setAttribute('aria-current', String(k === cur)); });
+    const t = thumbs[cur];
+    if (strip && strip.clientWidth) strip.scrollTo({ left: t.offsetLeft - (strip.clientWidth - t.clientWidth) / 2, behavior: prefersReducedMotion() ? 'auto' : 'smooth' }); // rola só a faixa, não a página
+  }
+  const fig = h('figure', { class: 'shots__stage' }, big,
+    list.length > 1 && h('button', { type: 'button', class: 'shots__nav shots__nav--prev', 'aria-label': 'Captura anterior', onclick: () => pick(cur - 1) }, icon('chev-l', 18)),
+    list.length > 1 && h('button', { type: 'button', class: 'shots__nav shots__nav--next', 'aria-label': 'Próxima captura', onclick: () => pick(cur + 1) }, icon('chev-r', 18)),
+    count,
+    document.fullscreenEnabled && h('button', { type: 'button', class: 'shots__full', 'aria-label': 'Ver em tela cheia', onclick: () => (document.fullscreenElement ? document.exitFullscreen() : fig.requestFullscreen?.()) }, icon('expand', 16)));
+  const box = h('section', { class: 'shots', 'data-no-swipe': '', 'aria-label': 'Capturas de tela' }, h('h3', null, 'Capturas de tela'), fig,
+    strip);
+  // Setas só trocam a captura aqui dentro (não passam para a navegação entre jogos).
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.stopPropagation();
+    pick(cur + (e.key === 'ArrowRight' ? 1 : -1));
+  });
+  pick(0);
+  return box;
+}
+
 // Resenha longa (opcional): parágrafos separados por linha em branco.
 function reviewBlock(g) {
   const text = (g.review || '').trim();
@@ -109,7 +152,7 @@ function buildContent(g) {
     'div',
     { class: 'modal__banner' },
     artEl(g),
-    img(heroSrc(g), { fallbacks: [g.header_image, g.cover_image], eager: true }),
+    img(heroSrc(g), { fallbacks: [g.header_image, g.cover_image], eager: true, w: 1200, sizes: '(max-width: 760px) 100vw, 760px' }),
     h('span', { class: 'modal__grab', 'aria-hidden': 'true' }),
     many && navButton(-1),
     many && navButton(1),
@@ -117,7 +160,7 @@ function buildContent(g) {
     h('button', { type: 'button', class: 'modal__close', 'aria-label': 'Fechar', onclick: requestClose }, icon('close', 18)),
   );
 
-  const cover = h('div', { class: 'modal__cover' }, artEl(g), img(g.cover_image || g.header_image, { fallbacks: [g.header_image], eager: true }));
+  const cover = h('div', { class: 'modal__cover' }, artEl(g), img(g.cover_image || g.header_image, { fallbacks: [g.header_image], eager: true, w: 360 }));
 
   const statusLine = [STATUS_LABEL[g.status], g.completed_100 && '100%', g.is_favorite && 'Favorito'].filter(Boolean).join(' · ');
   const byline = [g.developer, g.publisher && g.publisher !== g.developer ? g.publisher : null, g.release_date && fmtDate(g.release_date)]
@@ -157,10 +200,13 @@ function buildContent(g) {
           ),
           g.rating != null && g.status !== 'wishlist' && h('div', { class: 'modal__score' }, h('b', null, fmtRating(g.rating)), h('span', null, 'minha nota')),
         ),
-        g.genres.length > 0 && h('div', { class: 'modal__tags' }, g.genres.map((name) => h('span', { class: 'pill' }, name))),
+        (g.genres.length > 0 || (featureOn('tags') && g.tags?.length > 0)) && h('div', { class: 'modal__tags' },
+          g.genres.map((name) => h('span', { class: 'pill' }, name)),
+          featureOn('tags') && (g.tags || []).map((t) => h('button', { type: 'button', class: 'pill pill--tag', title: `Ver jogos com a etiqueta "${t}"`, onclick: () => { requestClose(); window.dispatchEvent(new CustomEvent('pk-filter', { detail: { tag: t } })); } }, `# ${t}`))),
         g.comment && h('div', { class: 'modal__comment' }, h('h3', null, 'Meu comentário'), h('p', null, g.comment)),
         reviewBlock(g),
         g.description && h('p', { class: 'modal__desc' }, g.description),
+        shotsBlock(g),
         requirementsBlock(g),
         tiles.length > 0 && h('div', { class: 'modal__stats' }, tiles.map(([label, value]) => h('div', { class: 'tile' }, h('span', null, label), h('b', null, value)))),
       ),
@@ -182,7 +228,8 @@ function show(id, dir = 0) {
   dlg.replaceChildren(...buildContent(g));
   dlg.setAttribute('aria-labelledby', 'modalTitle');
   dlg.scrollTop = 0;
-  document.title = `${g.name} · Poseidonkk`;
+  document.title = `${g.name}${g.rating != null && g.status !== 'wishlist' ? ` · nota ${fmtRating(g.rating)}` : ''} · Poseidonkk`;
+  if (descMeta) descMeta.content = [g.status !== 'wishlist' && g.rating != null && `Minha nota: ${fmtRating(g.rating)}/10`, STATUS_LABEL[g.status], g.genres.slice(0, 2).join(', '), (g.comment || g.description || '').replace(/\s+/g, ' ').slice(0, 120)].filter(Boolean).join(' · ');
 
   if (!dlg.open) {
     dlg.showModal();
@@ -260,6 +307,7 @@ async function go(dir, offset = 0) {
 function hide(immediate = false) {
   currentId = null;
   document.title = BASE_TITLE;
+  if (descMeta) descMeta.content = BASE_DESC;
   if (!dlg.open) return;
   dlg.classList.remove('is-open');
   if (immediate || dismissed || prefersReducedMotion()) {
@@ -390,6 +438,7 @@ function initNavGestures() {
   };
   dlg.addEventListener('touchstart', (e) => {
     mode = ''; dx = 0;
+    if (e.target.closest?.('[data-no-swipe]')) return; // a faixa de capturas rola de lado sozinha
     if (e.touches.length !== 1 || navigating || siblings().list.length < 2) return;
     sx = e.touches[0].clientX; sy = e.touches[0].clientY; mode = 'wait';
   }, { passive: true });

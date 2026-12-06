@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS games (
   finished_at   TEXT,                 -- AAAA-MM-DD (opcional)
   requirements  TEXT,                 -- requisitos de sistema em JSON {min:[{l,v}], rec:[{l,v}]}
   review        TEXT,                 -- resenha longa (além do comentário curto)
+  screenshots   TEXT,                 -- capturas de tela da Steam, lista JSON de endereços
+  tags          TEXT,                 -- etiquetas pessoais, lista JSON
   created_at    TEXT    NOT NULL DEFAULT (datetime('now')),
   updated_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );

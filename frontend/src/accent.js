@@ -9,14 +9,14 @@ const THEME_EVENT = 'pk-theme';
 
 // dark/light = cor principal em cada tema; hiDark/hiLight = cor de realce (textos pequenos, ícones, fim dos degradês).
 const PALETTES = [
-  { id: 'default', name: 'Padrão', dark: '#1f63e8', light: '#1456d8', hiDark: '#5ce1ff', hiLight: '#0a7fa8' },
+  { id: 'default', name: 'Padrão', dark: '#1f63e8', light: '#1456d8', hiDark: '#5ce1ff', hiLight: '#097095' },
   { id: 'violet', name: 'Violeta', dark: '#7c5cff', light: '#5b3bd6', hiDark: '#b9a5ff', hiLight: '#5b3bd6' },
   { id: 'pink', name: 'Rosa', dark: '#e8438a', light: '#c42370', hiDark: '#ff9cc7', hiLight: '#b81f63' },
   { id: 'red', name: 'Vermelho', dark: '#e5484d', light: '#c52f34', hiDark: '#ff9a9e', hiLight: '#b3262b' },
   { id: 'orange', name: 'Laranja', dark: '#f0762a', light: '#c85a12', hiDark: '#ffb98a', hiLight: '#a84a0c' },
   { id: 'amber', name: 'Âmbar', dark: '#f2b01e', light: '#a87100', hiDark: '#ffd978', hiLight: '#8a5d00' },
   { id: 'green', name: 'Verde', dark: '#22b573', light: '#0f8a56', hiDark: '#7df0b8', hiLight: '#0d7a4b' },
-  { id: 'teal', name: 'Turquesa', dark: '#14b8c4', light: '#0c8790', hiDark: '#7bf2f8', hiLight: '#0a7a83' },
+  { id: 'teal', name: 'Turquesa', dark: '#14b8c4', light: '#0c8790', hiDark: '#7bf2f8', hiLight: '#09717a' },
 ];
 
 const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -38,7 +38,7 @@ function varsFor(p, theme) {
     '--accent-glow': rgba(accent, light ? 0.35 : 0.5),
     '--highlight': hi,
     '--cyan': light ? p.hiLight : p.hiDark,
-    '--link': light ? p.light : p.hiDark,
+    '--link': light ? p.hiLight : p.hiDark, // texto: precisa de contraste 4,5:1 sobre o fundo claro
     '--bg-glow': rgba(p.dark, light ? 0.1 : theme === 'amoled' ? 0.12 : 0.2),
     '--shadow-lift': light
       ? `0 18px 38px rgba(10, 20, 48, 0.22), 0 0 24px ${rgba(accent, 0.22)}`

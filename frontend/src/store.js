@@ -5,6 +5,7 @@ export const state = {
   games: [],
   cat: 'all',
   genre: '',
+  tag: '',
   sort: 'rating-desc',
   query: '',
   layout: 'grid',

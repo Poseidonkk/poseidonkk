@@ -23,6 +23,7 @@ export function h(tag, attrs, ...children) {
 const ICONS = {
   heart: '<path d="M12 21s-7-4.4-9.3-9A5.3 5.3 0 0 1 12 6.6 5.3 5.3 0 0 1 21.3 12C19 16.6 12 21 12 21z"/>',
   star: '<path d="M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18l-6.5 4 1.7-7.4-5.7-5 7.5-.7z"/>',
+  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   close: '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   out: '<path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   pause: '<path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
@@ -78,14 +79,31 @@ export function heroSrc(game) {
 
 // Cria <img> que se remove sozinha se falhar, deixando a capa gerada aparecer por baixo.
 // "fallbacks" são tentados em ordem antes de desistir.
-export function img(src, { cls = '', fallbacks = [], eager = false } = {}) {
+// Imagens otimizadas: as capas da Steam são grandes (centenas de KB). Com este recurso ligado, elas passam por um
+// serviço gratuito de redimensionamento (images.weserv.nl) que entrega o tamanho certo em WebP. Se falhar, volta à original.
+let optimizeOn = false;
+export const setOptimizeImages = (on) => { optimizeOn = !!on; };
+const STEAM_IMG = /^https:\/\/[a-z0-9.-]+\.(steamstatic\.com|akamaihd\.net)\//i;
+export function resized(url, w) {
+  if (!optimizeOn || !url || !STEAM_IMG.test(url)) return url;
+  return `https://images.weserv.nl/?url=${encodeURIComponent(url.replace(/^https:\/\//, ''))}&w=${w}&we&output=webp&q=78`;
+}
+
+// w = largura (em px) mostrada na tela; gera também a versão 2x para telas de alta densidade.
+export function img(src, { cls = '', fallbacks = [], eager = false, w = 0, sizes = '' } = {}) {
   if (!src) return null;
   const queue = fallbacks.filter(Boolean);
-  const el = h('img', { class: cls, src, alt: '', loading: eager ? 'eager' : 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+  const opt = w && resized(src, w) !== src;
+  const el = h('img', {
+    class: cls, src: opt ? resized(src, w) : src, alt: '', loading: eager ? 'eager' : 'lazy', decoding: 'async', referrerpolicy: 'no-referrer',
+    srcset: opt ? `${resized(src, w)} ${w}w, ${resized(src, w * 2)} ${w * 2}w` : null, sizes: opt ? (sizes || `${w}px`) : null,
+  });
+  let original = opt; // ainda não tentou a imagem original
   // Aparece suavemente quando carrega (a capa gerada fica por baixo enquanto isso).
   el.classList.add('img-fade');
   el.addEventListener('load', () => el.classList.add('is-in'), { once: true });
   el.addEventListener('error', () => {
+    if (original) { original = false; el.removeAttribute('srcset'); el.removeAttribute('sizes'); el.src = src; return; } // otimizada falhou: usa a original
     const next = queue.shift();
     if (next) el.src = next;
     else el.remove();
@@ -94,7 +112,9 @@ export function img(src, { cls = '', fallbacks = [], eager = false } = {}) {
   return el;
 }
 
-export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Movimento reduzido: vale a configuração do sistema OU o botão "Reduzir animações" do rodapé do site.
+export const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce';
+export const prefersReducedMotion = reduceMotion;
 
 export const excerpt = (text, max = 180) => {
   const t = String(text || '').replace(/\s+/g, ' ').trim();

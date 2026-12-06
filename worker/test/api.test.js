@@ -495,7 +495,7 @@ test('requisitos: coluna é criada sozinha em banco antigo e a busca em lote fun
     const u = String(input?.url ?? input);
     if (u.includes('appdetails')) {
       const id = new URL(u).searchParams.get('appids');
-      return Response.json({ [id]: { success: true, data: { pc_requirements: id === '8002' ? [] : PC } } });
+      return Response.json({ [id]: { success: true, data: { pc_requirements: id === '8002' ? [] : PC, screenshots: id === '8001' ? [{ path_thumbnail: 'https://x/t.jpg', path_full: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/8001/ss_a.1920x1080.jpg?t=123' }, { path_full: 'http://evil.example/x.jpg' }] : [] } } });
     }
     return new Response('', { status: 404 });
   };
@@ -509,6 +509,8 @@ test('requisitos: coluna é criada sozinha em banco antigo e a busca em lote fun
     const list = await (await call('/api/games')).json();
     assert.equal(list.find((g) => g.steam_app_id === 8001).requirements.min.length, 3);
     assert.deepEqual(list.find((g) => g.steam_app_id === 8002).requirements, { min: [], rec: [] }); // sem requisitos: marcado, não tenta de novo
+    assert.deepEqual(list.find((g) => g.steam_app_id === 8001).screenshots, ['https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/8001/ss_a.1920x1080.jpg']); // sem ?t= e sem hosts de fora
+    assert.deepEqual(list.find((g) => g.steam_app_id === 8002).screenshots, []);
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -569,4 +571,20 @@ test('backup: exporta, importa sem duplicar e exige login', async () => {
   assert.equal(r2.created, 1);
   assert.equal(r2.failed.length, 1);
   assert.equal((await call('/api/admin/import', { method: 'POST', auth: true, body: { games: 'x' } })).status, 400);
+});
+
+test('etiquetas e capturas: limpeza, limites e PUT sem o campo não apaga', async () => {
+  const body = game({ name: 'Com Etiquetas', tags: ['  Co-op ', 'co-op', 'Relaxar', '', 'x'.repeat(40)], screenshots: ['https://cdn.akamai.steamstatic.com/steam/apps/1/ss_1.1920x1080.jpg?t=1', 'https://evil.example/a.jpg', 'javascript:alert(1)'] });
+  const created = await (await call('/api/games', { method: 'POST', auth: true, body })).json();
+  assert.deepEqual(created.tags, ['Co-op', 'Relaxar', 'x'.repeat(24)]);
+  assert.deepEqual(created.screenshots, ['https://cdn.akamai.steamstatic.com/steam/apps/1/ss_1.1920x1080.jpg']);
+  const { tags, screenshots, ...rest } = body;
+  const kept = await (await call(`/api/games/${created.id}`, { method: 'PUT', auth: true, body: { ...rest, name: 'Com Etiquetas 2' } })).json();
+  assert.equal(kept.tags.length, 3);
+  assert.equal(kept.screenshots.length, 1);
+  const cleared = await (await call(`/api/games/${created.id}`, { method: 'PUT', auth: true, body: { ...rest, tags: [] } })).json();
+  assert.deepEqual(cleared.tags, []);
+  assert.equal((await call(`/api/games/${created.id}`, { method: 'PUT', auth: true, body: { ...rest, tags: 'texto' } })).status, 400);
+  const many = await (await call('/api/games', { method: 'POST', auth: true, body: game({ name: 'Muitas', steam_app_id: null, tags: Array.from({ length: 30 }, (_, i) => `t${i}`) }) })).json();
+  assert.equal(many.tags.length, 12);
 });

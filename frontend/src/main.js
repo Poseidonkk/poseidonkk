@@ -11,15 +11,29 @@ import { renderSocials } from './socials.js';
 import { initAccent } from './accent.js';
 import { initToTop } from './totop.js';
 import { initMobileNav } from './menu.js';
+import { initMotionToggle } from './a11y.js';
 import { trackVisit } from './track.js';
 import { renderWishlist } from './wishlist.js';
-import { h } from './util.js';
+import { h, setOptimizeImages } from './util.js';
 
 const NOTICES = {
   demo: 'Modo demonstração: estes jogos são fictícios. Para ver a sua biblioteca, coloque o endereço do Worker em config.js.',
   snapshot: 'O servidor não respondeu; mostrando a última cópia salva da biblioteca.',
   error: 'Não consegui carregar a biblioteca agora. Tente novamente em instantes.',
 };
+
+// Dados estruturados (para buscadores): lista dos jogos da biblioteca, com o nome e o link da Steam.
+function injectItemList(games) {
+  const items = games.slice(0, 100).map((g, i) => ({
+    '@type': 'ListItem', position: i + 1,
+    item: { '@type': 'VideoGame', name: g.name, ...(g.steam_url ? { url: g.steam_url } : {}), ...(g.genres?.length ? { genre: g.genres } : {}) },
+  }));
+  if (!items.length) return;
+  const s = document.createElement('script');
+  s.type = 'application/ld+json';
+  s.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Biblioteca de jogos do Poseidonkk', inLanguage: 'pt-BR', mainEntity: { '@type': 'ItemList', numberOfItems: games.length, itemListElement: items } }).replace(/</g, '\\u003c');
+  document.head.append(s);
+}
 
 // Falha de carregamento: tela com a cara do site e botão para tentar de novo.
 function loadErrorPanel() {
@@ -80,12 +94,17 @@ async function start() {
   state.games = library;
   state.wishlistUrl = settings.wishlistUrl;
   state.features = settings.features;
+  setOptimizeImages(featureOn('fastImages'));
   state.socials = settings.socials;
   setModalList(visibleGames);
   initAccent(featureOn('accentPicker'));
+  // Clique numa etiqueta (na janela do jogo): filtra a biblioteca.
+  window.addEventListener('pk-filter', (e) => applyFilter(e.detail || {}));
   renderSocials([document.getElementById('socials'), document.getElementById('socialsTop')], settings.socials);
   initToTop();
   initMobileNav();
+  injectItemList(library);
+  initMotionToggle();
   trackVisit();
   Object.assign(state, filtersFromUrl(library));
   document.getElementById('skeleton')?.remove();

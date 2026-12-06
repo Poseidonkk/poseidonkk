@@ -7,8 +7,10 @@ const FIELDS = [
   'steam_app_id', 'name', 'developer', 'publisher', 'description',
   'cover_image', 'header_image', 'steam_url', 'release_date',
   'rating', 'comment', 'status', 'is_favorite', 'is_featured', 'completed_100',
-  'hours_played', 'hours_source', 'started_at', 'finished_at', 'requirements', 'review',
+  'hours_played', 'hours_source', 'started_at', 'finished_at', 'requirements', 'review', 'screenshots', 'tags',
 ];
+// Campos "opcionais": só são gravados quando vêm no corpo (um PUT antigo não apaga o que já existe).
+const OPTIONAL = new Set(['requirements', 'review', 'screenshots', 'tags']);
 
 // Coluna criada sozinha na primeira vez (bancos antigos não têm): evita rodar migração à mão.
 const columnsReady = new WeakMap();
@@ -18,6 +20,8 @@ export function ensureGameColumns(db) {
       const { results } = await db.prepare('PRAGMA table_info(games)').all();
       if (!results.some((c) => c.name === 'requirements')) await db.prepare('ALTER TABLE games ADD COLUMN requirements TEXT').run();
       if (!results.some((c) => c.name === 'review')) await db.prepare('ALTER TABLE games ADD COLUMN review TEXT').run();
+      if (!results.some((c) => c.name === 'screenshots')) await db.prepare('ALTER TABLE games ADD COLUMN screenshots TEXT').run();
+      if (!results.some((c) => c.name === 'tags')) await db.prepare('ALTER TABLE games ADD COLUMN tags TEXT').run();
     })().catch((e) => { columnsReady.delete(db); throw e; }));
   }
   return columnsReady.get(db);
@@ -42,6 +46,29 @@ function cleanRequirements(v) {
   const rec = side(v.rec);
   if (!min || !rec) return { ok: false };
   return { ok: true, value: JSON.stringify({ min, rec }) };
+}
+
+// Capturas de tela: só endereços https da Steam, sem parâmetros, no máximo 10. Guardado como texto JSON.
+const SHOT_HOST = /^https:\/\/[a-z0-9.-]+\.(steamstatic\.com|akamaihd\.net)\//i;
+export function cleanShotUrls(arr) {
+  const out = [];
+  for (const raw of Array.isArray(arr) ? arr : []) {
+    const u = String(typeof raw === 'string' ? raw : raw?.path_full ?? '').split('?')[0].trim();
+    if (u.length <= 400 && SHOT_HOST.test(u) && !out.includes(u)) out.push(u);
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
+// Etiquetas pessoais ("co-op", "para relaxar"): até 12, com até 24 letras, sem repetir.
+export function cleanTags(arr) {
+  const out = [];
+  for (const raw of Array.isArray(arr) ? arr : []) {
+    const t = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (t && !out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t);
+    if (out.length >= 12) break;
+  }
+  return out;
 }
 
 function isoDate(v) {
@@ -157,16 +184,28 @@ export function validateGame(b) {
     else errors.push('Requisitos em formato inválido.');
   }
 
+  if ('screenshots' in b) {
+    if (b.screenshots != null && !Array.isArray(b.screenshots)) errors.push('Capturas em formato inválido.');
+    else out.screenshots = JSON.stringify(cleanShotUrls(b.screenshots));
+  }
+  if ('tags' in b) {
+    if (b.tags != null && !Array.isArray(b.tags)) errors.push('Etiquetas em formato inválido.');
+    else { const t = cleanTags(b.tags); out.tags = t.length ? JSON.stringify(t) : null; }
+  }
+
   return { errors, value: out };
 }
 
 function toGame(row) {
-  const { genres_raw, requirements, ...g } = row;
+  const { genres_raw, requirements, screenshots, tags, ...g } = row;
+  const parse = (t) => { try { const v = t ? JSON.parse(t) : []; return Array.isArray(v) ? v : []; } catch { return []; } };
   let reqs = null;
   try { reqs = requirements ? JSON.parse(requirements) : null; } catch { /* texto corrompido */ }
   return {
     ...g,
     requirements: reqs,
+    screenshots: parse(screenshots),
+    tags: parse(tags),
     is_favorite: !!g.is_favorite,
     is_featured: !!g.is_featured,
     completed_100: !!g.completed_100,
@@ -216,7 +255,7 @@ export async function createGame(db, v) {
 
 export async function updateGame(db, id, v) {
   await ensureGameColumns(db);
-  const fields = FIELDS.filter((f) => !((f === 'requirements' || f === 'review') && v[f] === undefined));
+  const fields = FIELDS.filter((f) => !(OPTIONAL.has(f) && v[f] === undefined));
   const update = db
     .prepare(`UPDATE games SET ${fields.map((f) => `${f} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`)
     .bind(...fields.map((f) => v[f] ?? null), id);

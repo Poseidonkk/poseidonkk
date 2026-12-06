@@ -12,7 +12,7 @@ export const NETWORKS = [
 
 // Cada recurso é uma chave ligada/desligada no painel (aba Recursos). Tudo começa ligado.
 export const FEATURE_KEYS = [
-  'commentPreview', 'accentPicker', 'requirements', 'review', 'wishlist',
+  'commentPreview', 'accentPicker', 'requirements', 'review', 'wishlist', 'screenshots', 'tags', 'fastImages',
   'stats', 'statsStrip', 'statsStatus', 'statsGenres', 'statsTop', 'statsBands', 'statsHours', 'statsDecades', 'statsYears', 'statsTimeline',
 ];
 
@@ -166,12 +166,13 @@ export async function sharePage(env, request, id) {
   };
   if (!game) return new Response(null, { status: 302, headers: { Location: base, 'cache-control': 'no-store' } });
 
-  const rating = game.rating != null ? `Nota ${String(game.rating).replace('.', ',')}` : '';
+  const rating = game.rating != null && game.status !== 'wishlist' ? `Nota ${String(game.rating).replace('.', ',')}` : '';
   const lead = [rating, STATUS[game.status], game.genres.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
   const comment = (game.comment || game.description || '').replace(/\s+/g, ' ').trim();
   const desc = [lead, comment.length > 140 ? `${comment.slice(0, 139).trimEnd()}…` : comment].filter(Boolean).join(' — ');
-  const image = httpsOnly(game.header_image) || httpsOnly(game.cover_image);
-  const title = `${game.name} · Poseidonkk`;
+  // Prefere uma captura de tela em alta resolução (a capa horizontal da Steam é pequena para prévias de link).
+  const image = httpsOnly(game.screenshots?.[0]) || httpsOnly(game.header_image) || httpsOnly(game.cover_image);
+  const title = `${game.name}${rating ? ` · ${rating}` : ''} · Poseidonkk`;
   const self = new URL(request.url).toString();
   const html = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
@@ -183,7 +184,7 @@ export async function sharePage(env, request, id) {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(self)}">
-${image ? `<meta property="og:image" content="${esc(image)}">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:image" content="${esc(image)}">` : '<meta name="twitter:card" content="summary">'}
+${image ? `<meta property="og:image" content="${esc(image)}">\n<meta property="og:image:alt" content="${esc(`Imagem de ${game.name}`)}">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:image" content="${esc(image)}">` : '<meta name="twitter:card" content="summary">'}
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(desc)}">
 <meta http-equiv="refresh" content="0;url=${esc(target)}">

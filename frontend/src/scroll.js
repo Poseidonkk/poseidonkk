@@ -1,8 +1,9 @@
+import { reduceMotion } from './util.js';
 // Efeitos ligados à rolagem. Cada um acontece uma vez só e tem função clara:
 // entrada das seções, contagem dos números do resumo, barras das estatísticas,
 // estado do cabeçalho e seção atual no menu. Nada aqui roda ao filtrar ou pesquisar.
 
-const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduce = () => reduceMotion();
 const easeOut = (t) => 1 - (1 - t) ** 3;
 
 function countUp(el) {

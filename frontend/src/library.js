@@ -6,6 +6,7 @@ import { h, icon, img, artEl, hue, fmtRating, excerpt, yearOf, STATUS_LABEL } fr
 import { wordsOf, searchRank } from './search.js';
 import { CATEGORIES, SORTERS, availableCategories, availableSorts, matchesExtras, extraLabel, BANDS } from './filters.js';
 import { openGame } from './modal.js';
+import { reduceMotion } from './util.js';
 
 export { CATEGORIES, SORTERS, availableCategories, availableSorts };
 
@@ -16,6 +17,7 @@ export function visibleGames() {
   let list = state.games
     .filter((g) => cat.test(g))
     .filter((g) => !state.genre || g.genres.includes(state.genre))
+    .filter((g) => !state.tag || (g.tags || []).includes(state.tag))
     .filter((g) => matchesExtras(g, state));
   if (!tokens.length) return list.sort(sorter);
   return list
@@ -26,16 +28,16 @@ export function visibleGames() {
 }
 
 // Filtros no endereço (?q=war&cat=playing&genre=RPG&sort=name): o link filtrado pode ser compartilhado.
-const PARAMS = { q: 'query', cat: 'cat', genre: 'genre', sort: 'sort', ano: 'year', decada: 'decade', nota: 'band' };
-const DEFAULTS = { query: '', cat: 'all', genre: '', sort: 'rating-desc', year: '', decade: '', band: '' };
+const PARAMS = { q: 'query', cat: 'cat', genre: 'genre', etiqueta: 'tag', sort: 'sort', ano: 'year', decada: 'decade', nota: 'band' };
+const DEFAULTS = { query: '', cat: 'all', genre: '', tag: '', sort: 'rating-desc', year: '', decade: '', band: '' };
 
 // Aplica um filtro vindo de fora (ex.: clique nas estatísticas) e leva o visitante até a lista.
 export function applyFilter(patch) {
   const section = document.getElementById('biblioteca');
   els.search.value = '';
   section.classList.remove('is-searching');
-  set({ query: '', cat: 'all', genre: '', year: '', decade: '', band: '', ...patch });
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  set({ query: '', cat: 'all', genre: '', tag: '', year: '', decade: '', band: '', ...patch });
+  const reduce = reduceMotion();
   section.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   els.title.setAttribute('tabindex', '-1');
   els.title.focus({ preventScroll: true });
@@ -53,6 +55,8 @@ export function filtersFromUrl(games) {
   if (p.get('nota') in BANDS) out.band = p.get('nota');
   const genre = p.get('genre');
   if (genre && games.some((g) => g.genres.includes(genre))) out.genre = genre;
+  const tag = p.get('etiqueta');
+  if (tag && games.some((g) => (g.tags || []).includes(tag))) out.tag = tag;
   return out;
 }
 
@@ -69,6 +73,23 @@ export function syncUrl() {
 
 const els = {};
 let cards = new Map();
+let lastLayout = null;
+
+function flip(before) {
+  const vh = innerHeight;
+  for (const el of els.games.children) {
+    const to = el.getBoundingClientRect();
+    if (to.bottom < -80 || to.top > vh + 80) continue; // fora da tela: não gasta animação
+    const from = before.get(el);
+    if (!from) {
+      el.animate([{ opacity: 0, transform: 'translateY(10px) scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.7,.2,1)' });
+      continue;
+    }
+    const dx = from.left - to.left, dy = from.top - to.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  }
+}
 
 // Nota em anel: o arco enche conforme a nota (0 a 10). O gradiente fica definido uma vez no index.html.
 function ring(rating, i = 0) {
@@ -85,15 +106,24 @@ function ringEmpty() {
   return t.content.firstChild;
 }
 
+// Etiquetas pessoais (até 2 no card; o resto aparece no filtro e na janela do jogo).
+function labels(g) {
+  const tags = featureOn('tags') ? g.tags || [] : [];
+  if (!tags.length) return null;
+  return h('span', { class: 'card__labels' }, tags.slice(0, 2).map((t) => h('i', null, t)), tags.length > 2 && h('i', { class: 'more' }, `+${tags.length - 2}`));
+}
+
 function buildCard(g, i = 0) {
   const peek = featureOn('commentPreview') && !!(g.comment || '').trim();
-  const cover = img(g.cover_image || g.header_image, { cls: 'img-cover', fallbacks: [g.header_image] });
-  const wide = img(g.header_image || g.cover_image, { cls: 'img-header', fallbacks: [g.cover_image] });
+  const cover = img(g.cover_image || g.header_image, { cls: 'img-cover', fallbacks: [g.header_image], w: 320, sizes: '(max-width: 520px) 46vw, 320px' });
+  const wide = img(g.header_image || g.cover_image, { cls: 'img-header', fallbacks: [g.cover_image], w: 360, sizes: '360px' });
   const meta = [g.genres[0], g.release_date && yearOf(g.release_date)].filter(Boolean).join(' · ');
 
   return h(
     'a',
-    { class: `card${peek ? ' card--peek' : ''}`, href: `#/jogo/${g.id}`, dataset: { id: g.id, status: g.status } },
+    { class: `card${peek ? ' card--peek' : ''}`, href: `#/jogo/${g.id}`, dataset: { id: g.id, status: g.status },
+      // Nome completo para leitores de tela (no layout "só capas" o texto do card fica escondido).
+      'aria-label': [g.name, g.rating != null ? `nota ${fmtRating(g.rating)}` : 'sem nota', STATUS_LABEL[g.status], g.is_favorite && 'favorito', g.completed_100 && '100% concluído'].filter(Boolean).join(', ') },
     h(
       'div',
       { class: 'card__media' },
@@ -113,6 +143,7 @@ function buildCard(g, i = 0) {
       { class: 'card__body' },
       h('span', { class: 'card__name' }, g.name),
       h('span', { class: 'card__meta' }, meta || STATUS_LABEL[g.status]),
+      labels(g),
       h('span', { class: 'card__extra' }, excerpt(g.comment || g.description, 140)),
       h('span', { class: 'card__tags' }, [STATUS_LABEL[g.status], ...g.genres.slice(0, 2)].filter(Boolean).join(' · ')),
     ),
@@ -124,6 +155,7 @@ export function mountLibrary() {
   Object.assign(els, {
     chips: document.getElementById('chips'),
     genre: document.getElementById('genre'),
+    tag: document.getElementById('tag'),
     sort: document.getElementById('sort'),
     search: document.getElementById('search'),
     games: document.getElementById('games'),
@@ -149,6 +181,17 @@ export function mountLibrary() {
     h('option', { value: '' }, 'Gênero: todos'),
     ...genres.map(([name, n]) => h('option', { value: name }, `${name} (${n})`)),
   );
+
+  // Filtro por etiqueta: só aparece se algum jogo tiver etiqueta (e o recurso estiver ligado).
+  const tagCounts = new Map();
+  if (featureOn('tags')) for (const g of state.games) for (const t of g.tags || []) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+  els.tag.replaceChildren(
+    h('option', { value: '' }, 'Etiqueta: todas'),
+    ...[...tagCounts].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR')).map(([name, n]) => h('option', { value: name }, `${name} (${n})`)),
+  );
+  els.tag.closest('label').hidden = tagCounts.size === 0;
+  if (state.tag && !tagCounts.has(state.tag)) state.tag = '';
+  els.tag.addEventListener('change', () => set({ tag: els.tag.value }));
 
   els.sort.replaceChildren(...availableSorts(state.games).map(([value, label]) => h('option', { value }, label)));
   if (!availableSorts(state.games).some(([v]) => v === state.sort)) state.sort = DEFAULTS.sort;
@@ -224,6 +267,7 @@ export function renderLibrary({ animate = false } = {}) {
 
   els.chips.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === state.cat)));
   els.genre.value = state.genre;
+  els.tag.value = state.tag;
   els.sort.value = state.sort;
   els.title.textContent = cat.id === 'all' ? 'Todos os jogos' : cat.label;
   els.count.textContent = list.length === state.games.length ? `${list.length} jogos` : `${list.length} de ${state.games.length}`;
@@ -239,8 +283,14 @@ export function renderLibrary({ animate = false } = {}) {
   document.querySelectorAll('[data-layout]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layout === state.layout)));
 
   list.forEach((g, i) => cards.get(g.id).style.setProperty('--i', i));
+  // Animação entre filtros (FLIP): os cards que continuam deslizam até o novo lugar e os novos aparecem com fade.
+  const before = new Map();
+  const canFlip = !animate && lastLayout === state.layout && els.games.children.length > 0 && !reduceMotion();
+  if (canFlip) for (const el of els.games.children) before.set(el, el.getBoundingClientRect());
   els.games.replaceChildren(...list.map((g) => cards.get(g.id)));
   els.games.classList.toggle('is-entering', animate);
+  if (canFlip && list.length <= 150) flip(before);
+  lastLayout = state.layout;
 
   els.empty.hidden = list.length > 0;
   if (!list.length) {
@@ -253,7 +303,7 @@ export function renderLibrary({ animate = false } = {}) {
         onclick: () => {
           els.search.value = '';
           document.getElementById('biblioteca').classList.remove('is-searching');
-          set({ cat: 'all', genre: '', query: '', year: '', decade: '', band: '' });
+          set({ cat: 'all', genre: '', tag: '', query: '', year: '', decade: '', band: '' });
         },
       }, 'Limpar filtros'),
     );
