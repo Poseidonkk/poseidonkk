@@ -9,6 +9,8 @@ import { renderShelf } from './shelf.js';
 import { initScrollEffects, initFooterMark } from './scroll.js';
 import { renderSocials } from './socials.js';
 import { initAccent } from './accent.js';
+import { initGlow } from './glow.js';
+import { initGlowTip } from './tip.js';
 import { initToTop } from './totop.js';
 import { initMobileNav } from './menu.js';
 import { initMotionToggle } from './a11y.js';
@@ -119,7 +121,9 @@ async function start() {
   }
 
   mountLibrary();
+  initGlow();
   mountHero(document.getElementById('hero'), library);
+  initGlowTip();
   renderStrip(document.getElementById('strip'), library);
   renderInsights(document.getElementById('estatisticas'), document.getElementById('insights'), library, applyFilter);
   renderShelf(document.getElementById('agora'), document.getElementById('shelfRow'), library);

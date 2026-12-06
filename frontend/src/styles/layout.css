@@ -12,7 +12,7 @@
 .brand__txt small { font-size: 0.75rem; color: var(--muted); }
 
 .nav { display: flex; gap: 4px; font-size: 0.875rem; font-weight: 500; }
-.nav a { position: relative; padding: 8px 14px; border-radius: var(--radius-pill); color: var(--muted); transition: background-color var(--dur-hover), color var(--dur-hover); }
+.nav a { white-space: nowrap; position: relative; padding: 8px 14px; border-radius: var(--radius-pill); color: var(--muted); transition: background-color var(--dur-hover), color var(--dur-hover); }
 .nav a[aria-current='true'] { color: var(--text); }
 .nav a::after { content: ''; position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--cyan); opacity: 0; transform: scale(0.5); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
 :root[data-theme='light'] .nav a::after { background: var(--accent); }

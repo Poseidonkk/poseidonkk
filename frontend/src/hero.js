@@ -128,6 +128,7 @@ export function mountHero(root, games) {
       else tabs[i].removeAttribute('aria-current');
     });
     stage.classList.toggle('is-featured', items[index].featured);
+    window.dispatchEvent(new CustomEvent('pk-hero', { detail: items[index].game })); // o fundo em degradê acompanha o destaque
     stage.classList.toggle('is-stopped', !playing);
     toggle.setAttribute('aria-label', playing ? 'Pausar rodízio' : 'Retomar rodízio');
     toggle.replaceChildren(icon(playing ? 'pause' : 'play', 16));

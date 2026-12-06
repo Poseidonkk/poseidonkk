@@ -579,6 +579,7 @@ const FEATURE_GROUPS = [
   ] },
   { title: 'Topo do site', text: 'Cabeçalho e controles do visitante.', items: [
     ['themeFade', 'Transição ao trocar de tema', 'Faz um fade suave quando o visitante troca entre escuro, AMOLED e claro. Desligue para a troca ser instantânea (o mais leve possível). Navegadores sem suporte sempre trocam na hora.'],
+    ['bgGlow', 'Fundo com as cores do destaque', 'O fundo da página vira um degradê com as cores do jogo em destaque e muda junto com o rodízio. O visitante ganha um botão no grupo "Tema" para ligar ou desligar (fica salvo no navegador dele) e, na primeira visita, uma dica mostra onde ele está. Desligado aqui, o fundo e o botão somem do site.'],
     ['accentPicker', 'Seletor de cor de destaque', 'Mostra o botão para o visitante escolher a cor de destaque (fica salvo só no navegador dele).'],
   ] },
   { title: 'Biblioteca e cards', text: 'A grade de jogos com nota.', items: [

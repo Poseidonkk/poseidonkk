@@ -1,0 +1,110 @@
+// Fundo em degradê com as cores do jogo em destaque (muda junto com o rodízio do hero).
+// As cores vêm de uma miniatura da própria imagem do jogo; se não der para ler (rede, CORS), usa a cor gerada do jogo.
+// O visitante liga/desliga pelo botão do grupo "Tema"; o painel admin pode remover o recurso (aí o botão some).
+import { featureOn } from './store.js';
+import { hue, resized } from './util.js';
+
+const KEY = 'pk-glow';
+const root = document.documentElement;
+const safeGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* modo privado */ } };
+
+const cache = new Map(); // id → [corA, corB]
+const hsl = (h, s, l) => `hsl(${Math.round(h)} ${Math.round(s)}% ${Math.round(l)}%)`;
+
+// Cor "de reserva": a mesma matiz usada na capa gerada do jogo.
+const fallback = (g) => { const h = hue(g); return [hsl(h, 70, 52), hsl((h + 38) % 360, 70, 52)]; };
+
+function fromPixels(data) {
+  const BINS = 12, bins = Array.from({ length: BINS }, () => ({ w: 0, s: 0, l: 0, h: 0, x: 0, y: 0 }));
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    if (data[i + 3] < 200 || d < 0.08 || l < 0.1 || l > 0.92) continue; // ignora cinzas, preto e branco
+    const s = d / (1 - Math.abs(2 * l - 1));
+    let hh = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    hh = (hh * 60 + 360) % 360;
+    const wgt = s * (1 - Math.abs(2 * l - 1)) + 0.02; // cores vivas pesam mais
+    const bin = bins[Math.floor(hh / (360 / BINS)) % BINS];
+    bin.w += wgt; bin.s += s * wgt; bin.l += l * wgt;
+    bin.x += Math.cos((hh * Math.PI) / 180) * wgt; bin.y += Math.sin((hh * Math.PI) / 180) * wgt;
+  }
+  const ranked = bins.filter((b) => b.w > 0).sort((a, b) => b.w - a.w);
+  if (!ranked.length) return null;
+  const toColor = (b) => {
+    const hh = ((Math.atan2(b.y, b.x) * 180) / Math.PI + 360) % 360;
+    return [hh, Math.min(85, Math.max(55, (b.s / b.w) * 100)), Math.min(58, Math.max(42, (b.l / b.w) * 100))];
+  };
+  const a = toColor(ranked[0]);
+  const far = ranked.slice(1).find((b) => { const d = Math.abs(toColor(b)[0] - a[0]); return Math.min(d, 360 - d) >= 40; });
+  const bb = far ? toColor(far) : [(a[0] + 38) % 360, a[1], a[2]]; // sem segunda cor distinta: vizinha na roda de cores
+  return [hsl(...a), hsl(...bb)];
+}
+
+function sample(src) {
+  return new Promise((resolve) => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.referrerPolicy = 'no-referrer';
+    const t = setTimeout(() => resolve(null), 5000);
+    im.onload = () => {
+      clearTimeout(t);
+      try {
+        const c = document.createElement('canvas');
+        c.width = 32; c.height = 18;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(im, 0, 0, 32, 18);
+        resolve(fromPixels(ctx.getImageData(0, 0, 32, 18).data));
+      } catch { resolve(null); } // canvas "contaminado" (sem CORS)
+    };
+    im.onerror = () => { clearTimeout(t); resolve(null); };
+    im.src = src;
+  });
+}
+
+async function colorsOf(g) {
+  if (cache.has(g.id)) return cache.get(g.id);
+  const src = g.header_image || g.cover_image;
+  const found = src ? await sample(resized(src, 64)) : null;
+  const colors = found || fallback(g);
+  cache.set(g.id, colors);
+  return colors;
+}
+
+const wanted = () => featureOn('bgGlow') && safeGet(KEY) !== 'off';
+let layer = null, current = null, token = 0;
+
+async function paint(g) {
+  if (!layer || !g) return;
+  current = g;
+  const mine = ++token;
+  const [a, b] = await colorsOf(g);
+  if (mine !== token) return; // chegou outro destaque enquanto lia as cores
+  layer.style.setProperty('--glow-a', a);
+  layer.style.setProperty('--glow-b', b);
+  root.classList.toggle('has-glow', wanted());
+}
+
+export function initGlow() {
+  layer = document.getElementById('pageGlow');
+  const btn = document.getElementById('glowBtn');
+  if (!layer) return;
+  const available = featureOn('bgGlow');
+  if (btn) btn.hidden = !available; // desligado no admin: o botão some do site
+  if (!available) { root.classList.remove('has-glow'); return; }
+
+  const sync = () => {
+    const on = safeGet(KEY) !== 'off';
+    btn?.setAttribute('aria-pressed', String(on));
+    btn?.setAttribute('aria-label', on ? 'Desligar fundo com as cores do destaque' : 'Ligar fundo com as cores do destaque');
+    btn?.setAttribute('title', on ? 'Fundo com as cores do destaque: ligado' : 'Fundo com as cores do destaque: desligado');
+    root.classList.toggle('has-glow', on && !!current);
+  };
+  btn?.addEventListener('click', () => {
+    safeSet(KEY, safeGet(KEY) === 'off' ? 'on' : 'off');
+    sync();
+    window.dispatchEvent(new Event('pk-glow-toggled'));
+  });
+  window.addEventListener('pk-hero', (e) => paint(e.detail));
+  sync();
+}

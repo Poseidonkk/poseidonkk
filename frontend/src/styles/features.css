@@ -373,3 +373,42 @@ html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-mo
   .footer__btn.btn { padding: 0 18px; min-height: 44px; }
   .panel li > a, .panel li > button { min-height: 44px; }
 }
+
+/* ---------- Fundo em degradê com as cores do destaque ---------- */
+@property --glow-a { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --glow-b { syntax: '<color>'; inherits: true; initial-value: transparent; }
+.page-glow {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
+  transition: opacity 700ms var(--ease-out), --glow-a 1000ms ease, --glow-b 1000ms ease;
+  --ga: 34%; --gb: 28%; --gc: 9%;
+  background:
+    radial-gradient(1200px 720px at 10% -8%, color-mix(in srgb, var(--glow-a) var(--ga), transparent), transparent 72%),
+    radial-gradient(1000px 720px at 94% 16%, color-mix(in srgb, var(--glow-b) var(--gb), transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--glow-a) var(--gc), transparent), transparent 65%);
+}
+html.has-glow .page-glow { opacity: 1; }
+:root[data-theme='amoled'] .page-glow { --ga: 26%; --gb: 22%; --gc: 6%; }
+:root[data-theme='light'] .page-glow { --ga: 24%; --gb: 20%; --gc: 7%; }
+
+/* Botão do grupo "Tema": liga/desliga o fundo. Separado dos três temas por um fio. */
+.seg__glow { position: relative; margin-left: 5px; }
+.seg__glow::before { content: ''; position: absolute; left: -4px; top: 9px; bottom: 9px; width: 1px; background: var(--line-strong); }
+.seg__glow[hidden] { display: none; }
+
+/* ---------- Dica de primeira visita ---------- */
+.tip {
+  position: fixed; z-index: 80; padding: 14px 16px 12px; border-radius: var(--radius-m);
+  background: var(--surface-2); color: var(--text); font-size: 0.8125rem; line-height: 1.5;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, var(--line-strong)), 0 18px 44px rgba(0, 0, 0, 0.45), 0 0 34px var(--accent-glow);
+  opacity: 0; transform: translateY(-6px) scale(0.98); transform-origin: var(--arrow, 50%) 0; pointer-events: none;
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+:root[data-theme='light'] .tip { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, var(--line-strong)), 0 16px 36px rgba(10, 20, 48, 0.22), 0 0 26px var(--accent-glow); background: #fff; }
+.tip.is-in { opacity: 1; transform: none; pointer-events: auto; }
+.tip__arrow { position: absolute; top: -6px; left: calc(var(--arrow, 50%) - 6px); width: 12px; height: 12px; background: inherit; transform: rotate(45deg); border-radius: 3px 0 0 0; box-shadow: -1px -1px 0 color-mix(in srgb, var(--accent) 55%, var(--line-strong)); }
+.tip__title { display: block; font-family: var(--font-display); font-size: 0.875rem; font-weight: 600; margin-bottom: 4px; }
+.tip__text { margin: 0 0 10px; color: var(--text-2); }
+.tip__ok { border: 0; padding: 6px 14px; border-radius: var(--radius-pill); background: var(--accent); color: var(--accent-fg); font: 600 0.75rem var(--font-body); cursor: pointer; transition: transform var(--dur-press) var(--ease-out); }
+.tip__ok:active { transform: scale(0.96); }
+.tip__ok:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .page-glow, .tip { transition: opacity 1ms; } }
