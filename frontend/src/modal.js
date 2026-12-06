@@ -152,7 +152,7 @@ function buildContent(g) {
     'div',
     { class: 'modal__banner' },
     artEl(g),
-    img(heroSrc(g), { fallbacks: [g.header_image, g.cover_image], eager: true, w: 1200, sizes: '(max-width: 760px) 100vw, 760px' }),
+    img(heroSrc(g), heroOpts(g)),
     h('span', { class: 'modal__grab', 'aria-hidden': 'true' }),
     many && navButton(-1),
     many && navButton(1),
@@ -160,7 +160,7 @@ function buildContent(g) {
     h('button', { type: 'button', class: 'modal__close', 'aria-label': 'Fechar', onclick: requestClose }, icon('close', 18)),
   );
 
-  const cover = h('div', { class: 'modal__cover' }, artEl(g), img(g.cover_image || g.header_image, { fallbacks: [g.header_image], eager: true, w: 360 }));
+  const cover = h('div', { class: 'modal__cover' }, artEl(g), img(g.cover_image || g.header_image, coverOpts(g)));
 
   const statusLine = [STATUS_LABEL[g.status], g.completed_100 && '100%', g.is_favorite && 'Favorito'].filter(Boolean).join(' · ');
   const byline = [g.developer, g.publisher && g.publisher !== g.developer ? g.publisher : null, g.release_date && fmtDate(g.release_date)]
@@ -260,23 +260,46 @@ function slideIn(dir) {
     el.animate([{ opacity: 0.35, transform: `translate3d(${dir * 18}px, 0, 0) scale(1.06)` }, { opacity: 1, transform: 'none' }], opts));
 }
 
-// Imagens dos vizinhos já baixadas e decodificadas: a troca não espera rede nem decodificação.
-const warm = [];
+// ---------- Pré-carregamento das imagens da janela do jogo ----------
+// As imagens são pedidas com EXATAMENTE as mesmas opções que a janela usa (mesmo endereço, mesmo srcset/sizes),
+// senão o navegador baixaria de novo ao abrir. Ficam guardadas para o navegador não descartar.
+const heroOpts = (g) => ({ fallbacks: [g.header_image, g.cover_image], eager: true, w: 1200, sizes: '(max-width: 760px) 100vw, 760px' });
+const coverOpts = (g) => ({ fallbacks: [g.header_image], eager: true, w: 360 });
+const warmed = new Map(); // id → elementos <img> (fora da página)
+const WARM_MAX = 60;
+
+export function warmGame(g) {
+  if (!g || warmed.has(g.id)) return;
+  const els = [img(heroSrc(g), heroOpts(g)), img(g.cover_image || g.header_image, coverOpts(g))].filter(Boolean);
+  // Primeira captura de tela (a janela mostra ela em destaque).
+  const shot = featureOn('screenshots') && Array.isArray(g.screenshots) ? g.screenshots[0] : null;
+  if (shot) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = resized(shot, 1280); els.push(im); }
+  els.forEach((im) => im.decode?.().catch(() => {}));
+  warmed.set(g.id, els);
+  if (warmed.size > WARM_MAX) warmed.delete(warmed.keys().next().value);
+}
+
 function preloadNeighbors() {
   const { list, i } = siblings();
-  warm.length = 0;
   if (list.length < 2) return;
-  for (const k of [1, -1]) {
-    const g = list[(i + k + list.length) % list.length];
-    for (const src of [heroSrc(g), g.cover_image || g.header_image]) {
-      if (!src) continue;
-      const im = new Image();
-      im.referrerPolicy = 'no-referrer';
-      im.src = src;
-      im.decode?.().catch(() => {});
-      warm.push(im);
-    }
-  }
+  for (const k of [1, -1, 2]) warmGame(list[(i + k + list.length) % list.length]);
+}
+
+// Depois que a página terminou de carregar, vai aquecendo (aos poucos, em tempo ocioso) as imagens dos primeiros jogos da lista.
+// Não faz nada com "economia de dados" ligada ou conexão lenta.
+export function warmLibrary(limit = 24) {
+  const conn = navigator.connection;
+  if (conn?.saveData || /(^|-)2g$|3g/.test(conn?.effectiveType || '')) return;
+  const queue = listFn().slice(0, limit);
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 250));
+  const step = () => {
+    if (!queue.length) return;
+    if (document.hidden) { setTimeout(step, 2000); return; }
+    warmGame(queue.shift());
+    idle(() => setTimeout(step, 150), { timeout: 3000 });
+  };
+  const start = () => setTimeout(() => idle(step, { timeout: 3000 }), 800);
+  if (document.readyState === 'complete') start(); else window.addEventListener('load', start, { once: true });
 }
 
 // Vai para o jogo anterior (-1) ou seguinte (1) da lista atual, dando a volta nas pontas.
@@ -525,6 +548,14 @@ export function initModal() {
   dlg.addEventListener('click', (e) => { if (e.target === dlg) requestClose(); });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); requestClose(); });
   window.addEventListener('hashchange', syncFromHash);
+  // Passou o mouse / focou / encostou o dedo num card: começa a baixar as imagens do jogo na hora.
+  const warmFrom = (e) => {
+    const m = e.target.closest?.('a[href^="#/jogo/"]')?.getAttribute('href').match(ROUTE);
+    if (m) warmGame(state.games.find((x) => x.id === Number(m[1])) || state.wishlist.find((x) => x.id === Number(m[1])));
+  };
+  document.addEventListener('pointerover', warmFrom, { passive: true });
+  document.addEventListener('focusin', warmFrom);
+  document.addEventListener('touchstart', warmFrom, { passive: true });
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = e.target.closest('a[href^="#/jogo/"]');

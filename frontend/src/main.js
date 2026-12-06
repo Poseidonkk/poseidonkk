@@ -3,7 +3,7 @@ import { state, set, subscribe, featureOn } from './store.js';
 import { initTheme, savedLayout, saveLayout } from './theme.js';
 import { mountLibrary, renderLibrary, filtersFromUrl, syncUrl, applyFilter, visibleGames } from './library.js';
 import { mountHero } from './hero.js';
-import { initModal, openFromLocation, setModalList } from './modal.js';
+import { initModal, openFromLocation, setModalList, warmLibrary } from './modal.js';
 import { renderStrip, renderInsights } from './insights.js';
 import { renderShelf } from './shelf.js';
 import { initScrollEffects, initFooterMark } from './scroll.js';
@@ -129,6 +129,7 @@ async function start() {
   initFooterMark();
   subscribe(() => { renderLibrary(); syncUrl(); });
   openFromLocation();
+  warmLibrary();
 }
 
 start();
