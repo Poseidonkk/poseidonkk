@@ -578,6 +578,7 @@ const FEATURE_GROUPS = [
     ['fastImages', 'Imagens otimizadas', 'As capas da Steam passam por um serviço gratuito (images.weserv.nl) que entrega o tamanho certo em WebP, bem mais leve. Se o serviço falhar, o site usa a imagem original. Desligue se preferir que nenhum serviço de terceiros receba o endereço das imagens.'],
   ] },
   { title: 'Topo do site', text: 'Cabeçalho e controles do visitante.', items: [
+    ['themeFade', 'Transição ao trocar de tema', 'Faz um fade suave quando o visitante troca entre escuro, AMOLED e claro. Desligue para a troca ser instantânea (o mais leve possível). Navegadores sem suporte sempre trocam na hora.'],
     ['accentPicker', 'Seletor de cor de destaque', 'Mostra o botão para o visitante escolher a cor de destaque (fica salvo só no navegador dele).'],
   ] },
   { title: 'Biblioteca e cards', text: 'A grade de jogos com nota.', items: [

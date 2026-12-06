@@ -297,11 +297,9 @@ html.js-reveal .insights.in .tl__bar i { animation: tl-grow 640ms var(--ease-out
 .fail__card p { color: var(--text-2); font-size: 0.9375rem; line-height: 1.5; margin-bottom: 8px; }
 .is-error #biblioteca, .is-error #estatisticas, .is-error #strip, .is-error #agora, .is-error #desejos { display: none; }
 
-/* ---------- Troca de tema suave ---------- */
-html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
-  transition: background-color 320ms ease, color 320ms ease, border-color 320ms ease, box-shadow 320ms ease, fill 320ms ease, stroke 320ms ease !important;
-}
-@media (prefers-reduced-motion: reduce) { html.theme-fade, html.theme-fade * { transition: none !important; } }
+/* ---------- Troca de tema suave (View Transitions: fade da página inteira, sem animar cada elemento) ---------- */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 240ms; animation-timing-function: ease-out; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 
 /* ---------- Foco visível nos controles novos ---------- */
 .menu-btn:focus-visible, .search-btn:focus-visible, .mnav a:focus-visible, .social:focus-visible, .tl__col:focus-visible, .rand:focus-visible, .toTop:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }

@@ -1,4 +1,5 @@
 import { reduceMotion } from './util.js';
+import { featureOn } from './store.js';
 // Tema (escuro, AMOLED, claro) e layout dos cards, salvos no navegador.
 
 const THEME_COLORS = { dark: '#070B14', amoled: '#000000', light: '#F3F6FC' };
@@ -14,13 +15,16 @@ export function initTheme() {
   const logo = document.getElementById('brandLogo');
   const buttons = document.querySelectorAll('[data-theme-btn]');
 
-  let fadeTimer;
   const apply = (theme, animate = false) => {
-    if (animate && !reduceMotion()) {
-      document.documentElement.classList.add('theme-fade'); // transição só durante a troca (não pesa no resto do tempo)
-      clearTimeout(fadeTimer);
-      fadeTimer = setTimeout(() => document.documentElement.classList.remove('theme-fade'), 380);
+    // Troca suave: o navegador tira uma "foto" da página e faz um fade para a nova (fluido, sem animar cada elemento).
+    // Sem suporte, com movimento reduzido ou com o recurso desligado no admin, a troca é instantânea.
+    if (animate && document.startViewTransition && !reduceMotion() && featureOn('themeFade')) {
+      document.startViewTransition(() => paint(theme));
+      return;
     }
+    paint(theme);
+  };
+  const paint = (theme) => {
     document.documentElement.dataset.theme = theme;
     buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeBtn === theme)));
     // No tema claro a logo sem brilho fica mais nítida.
