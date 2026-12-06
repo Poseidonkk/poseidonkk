@@ -268,10 +268,19 @@ function renderEditor(game) {
     try {
       const saved = await save(game, q);
       await loadGames();
-      state.selectedId = saved.id;
-      renderList();
-      renderEditor(state.games.find((x) => x.id === saved.id));
-      toast(editing ? 'Alterações salvas.' : 'Jogo adicionado à biblioteca.');
+      if (editing) {
+        state.selectedId = saved.id;
+        renderList();
+        renderEditor(state.games.find((x) => x.id === saved.id));
+        toast('Alterações salvas.');
+      } else {
+        // Jogo novo salvo: o formulário volta em branco, pronto para a próxima adição.
+        state.selectedId = null;
+        renderList();
+        renderEditor(null);
+        toast(`"${saved.name}" adicionado à biblioteca.`);
+        $('#editor').scrollIntoView({ block: 'start' });
+      }
     } catch (err) {
       errorBox.textContent = err.message;
       errorBox.hidden = false;
