@@ -95,14 +95,14 @@ function flip(before) {
 function ring(rating, i = 0) {
   const t = document.createElement('template');
   const pct = Math.max(0, Math.min(100, rating * 10));
-  t.innerHTML = `<span class="ring" style="--i:${i}" role="img" aria-label="Nota ${fmtRating(rating)} de 10"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="ring__track" cx="20" cy="20" r="16"/><circle class="ring__arc" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 20 20)"/></svg><b>${fmtRating(rating)}</b></span>`;
+  t.innerHTML = `<span class="ring" style="--i:${i}" role="img" aria-label="Nota ${fmtRating(rating)} de 10"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="ring__track" cx="20" cy="20" r="16"/>${pct > 0 ? `<circle class="ring__arc" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 20 20)"/>` : ''}</svg><b>${fmtRating(rating)}</b></span>`;
   return t.content.firstChild;
 }
 
-// Sem nota ainda: anel apagado e tracejado, para ficar claro que é "ainda não avaliado" e não zero.
+// Sem nota ainda: anel apagado e tracejado com "-", para ficar claro que é "ainda não avaliado" e não zero (0 é uma nota).
 function ringEmpty() {
   const t = document.createElement('template');
-  t.innerHTML = '<span class="ring ring--empty" role="img" aria-label="Ainda sem nota"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="ring__track" cx="20" cy="20" r="16"/></svg><b>–</b></span>';
+  t.innerHTML = '<span class="ring ring--empty" role="img" aria-label="Ainda sem nota"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="ring__track" cx="20" cy="20" r="16"/></svg><b>-</b></span>';
   return t.content.firstChild;
 }
 
@@ -276,7 +276,7 @@ export function renderLibrary({ animate = false } = {}) {
   els.tag.value = state.tag;
   els.sort.value = state.sort;
   els.title.textContent = cat.id === 'all' ? 'Todos os jogos' : cat.label;
-  els.count.textContent = list.length === state.games.length ? `${list.length} jogos` : `${list.length} de ${state.games.length}`;
+  els.count.textContent = list.length === state.games.length ? `${list.length} ${list.length === 1 ? 'jogo' : 'jogos'}` : `${list.length} de ${state.games.length}`;
 
   els.random.hidden = state.games.length < 2;
   els.pills.replaceChildren(

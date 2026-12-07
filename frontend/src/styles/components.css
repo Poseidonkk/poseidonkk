@@ -28,7 +28,7 @@
   transition: transform var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
 }
 .card__media .art, .card__media img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.card__media img { object-fit: cover; transition: transform 380ms var(--ease-out); }
+.card__media img { object-fit: cover; transition: transform 200ms var(--ease-out); }
 /* Degradê na base da capa: a nota fica legível sobre qualquer arte. */
 .card__scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(4, 8, 16, 0.62) 0%, rgba(4, 8, 16, 0) 38%); pointer-events: none; }
 /* Brilho que acompanha o mouse (posição vem de library.js). */
@@ -39,6 +39,8 @@
   .card:hover .card__media img { transform: scale(1.045); }
   .card:hover .card__spot { opacity: 1; }
 }
+/* Toque: o card afunda um pouco ao ser pressionado (vale também no mouse, durante o clique). */
+.card:active .card__media { transform: scale(0.97); transition-duration: var(--dur-press); }
 
 .badge {
   position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: 6px; min-height: 1.75rem; padding: 0 10px;

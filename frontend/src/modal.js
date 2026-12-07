@@ -215,7 +215,7 @@ function buildContent(g) {
             h('h2', { class: 'modal__title', id: 'modalTitle' }, g.name),
             byline && h('p', { class: 'modal__sub' }, byline),
           ),
-          g.rating != null && g.status !== 'wishlist' && h('div', { class: 'modal__score' }, h('b', null, fmtRating(g.rating)), h('span', null, 'minha nota')),
+          g.status !== 'wishlist' && h('div', { class: 'modal__score' }, h('b', null, g.rating != null ? fmtRating(g.rating) : '-'), h('span', null, g.rating != null ? 'minha nota' : 'sem nota')),
         ),
         (g.genres.length > 0 || (featureOn('tags') && g.tags?.length > 0)) && h('div', { class: 'modal__tags' },
           g.genres.map((name) => h('span', { class: 'pill' }, name)),

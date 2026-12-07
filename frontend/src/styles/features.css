@@ -544,6 +544,12 @@ html[data-page]:not([data-page='home']) [data-only-home] { display: none !import
 @media (max-width: 720px) { .topbar:empty { min-height: 60px; } }
 
 /* ---------- Comentários nos cards (opção do visitante) e "Mais filtros" ---------- */
+/* Botão de comentários: no computador é só o ícone (com risco quando desligado); no celular, texto + interruptor dentro de "Mais filtros". */
+.cmt-btn { padding-inline: 12px; }
+.cmt-btn .mini-switch, .cmt-btn__t { display: none; }
+.cmt-btn__slash { opacity: 0; transition: opacity 150ms var(--ease-out); }
+.cmt-btn[aria-pressed='false'] .cmt-btn__slash { opacity: 1; }
+.cmt-btn[aria-pressed='false'] { color: var(--muted); }
 html[data-comments='hide'] .card__peek, html[data-comments='hide'] .card__x-c, html[data-comments='hide'] .slide__quote { display: none !important; }
 html:not([data-comments='hide']) .card__x-d { display: none !important; }
 .cmt-btn { gap: 10px; }
@@ -574,6 +580,8 @@ html:not([data-comments='hide']) .card__x-d { display: none !important; }
   .selects__more .select { flex: 1 1 140px; min-width: 0; }
   .selects__more .select select { width: 100%; }
   .selects__more .cmt-btn { order: 0; flex: 1 0 100%; justify-content: flex-start; }
+  .cmt-btn .mini-switch, .cmt-btn__t { display: inline-block; }
+  .cmt-btn__ico { display: none; }
   .chips { gap: 6px; }
 }
 

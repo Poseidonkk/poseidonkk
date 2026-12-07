@@ -75,7 +75,8 @@ body::after {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { animation-duration: 0.001ms !important; animation-delay: 0ms !important; transition-duration: 0.001ms !important; }
+  /* Reduzir não é zerar: some o deslocamento, ficam os fades de opacidade e cor, que ajudam a entender a mudança. */
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-property: opacity, color, background-color, border-color, box-shadow, fill, stroke !important; }
 }
 
 html { scrollbar-gutter: stable; }
