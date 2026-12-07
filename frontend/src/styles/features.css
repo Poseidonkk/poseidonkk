@@ -343,13 +343,21 @@ html.js-reveal .insights.in .tl__bar i { animation: tl-grow 640ms var(--ease-out
 .shots__img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 240ms var(--ease-out); }
 .shots__stage:fullscreen .shots__img { object-fit: contain; }
 .shots__img.is-in { opacity: 1; }
-.shots__nav, .shots__full { position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff; background: rgba(7, 11, 20, 0.62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); transition: background-color 140ms, transform 120ms var(--ease-out); }
-.shots__nav { top: 50%; margin-top: -20px; } .shots__nav--prev { left: 10px; } .shots__nav--next { right: 10px; }
-.shots__full { top: 10px; right: 10px; width: 36px; height: 36px; }
+.shots__nav, .shots__full {
+  position: absolute; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: var(--radius-pill); color: var(--on-media);
+  background: var(--media-glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 18px rgba(0, 0, 0, 0.35);
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 220ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.shots__nav { top: 50%; margin-top: -21px; } .shots__nav--prev { left: 12px; } .shots__nav--next { right: 12px; }
+.shots__full { top: 12px; right: 12px; width: 38px; height: 38px; }
 .shots__nav:active, .shots__full:active { transform: scale(0.92); }
-@media (hover: hover) and (pointer: fine) { .shots__nav:hover, .shots__full:hover { background: rgba(7, 11, 20, 0.85); } }
-.shots__n { position: absolute; left: 10px; bottom: 10px; padding: 3px 10px; border-radius: var(--radius-pill); font-size: 0.75rem; font-variant-numeric: tabular-nums; color: #fff; background: rgba(7, 11, 20, 0.62); }
-.shots__strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: thin; }
+@media (hover: hover) and (pointer: fine) { .shots__nav:hover, .shots__full:hover { background: var(--accent); color: var(--accent-fg); box-shadow: 0 0 0 1px var(--accent), 0 0 20px var(--accent-glow); } }
+.shots__n { position: absolute; left: 12px; bottom: 12px; padding: 4px 12px; border-radius: var(--radius-pill); font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--on-media); background: var(--media-glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16); }
+.shots__strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 14px; margin-inline: -14px; scroll-padding-inline: 14px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+.shots__strip::-webkit-scrollbar { display: none; }
+/* A janela do jogo rola sem barra aparente (o mesmo que o resto do site: carrossel, chips, redes). */
+.modal { scrollbar-width: none; }
+.modal::-webkit-scrollbar { display: none; }
 .shots__thumb { flex: none; width: 116px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; scroll-snap-align: start; background: var(--surface-2); opacity: 0.62; box-shadow: 0 0 0 1px var(--line); transition: opacity 160ms, box-shadow 160ms; }
 .shots__thumb img { width: 100%; height: 100%; object-fit: cover; }
 .shots__thumb[aria-current='true'] { opacity: 1; box-shadow: 0 0 0 2px var(--accent); }
