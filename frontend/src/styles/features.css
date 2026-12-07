@@ -576,3 +576,12 @@ html:not([data-comments='hide']) .card__x-d { display: none !important; }
   .selects__more .cmt-btn { order: 0; flex: 1 0 100%; justify-content: flex-start; }
   .chips { gap: 6px; }
 }
+
+/* Rodapé no celular: links em 2 colunas (sem quebrar linha dentro do link) e o botão de animações na largura toda, abaixo. */
+@media (max-width: 720px) {
+  .footer__in { flex-direction: column; align-items: stretch; gap: 16px; }
+  .footer__nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+  .footer__nav a { white-space: nowrap; }
+  .footer__nav a[hidden] { display: none; }
+  .footer__nav .footer__btn { grid-column: 1 / -1; justify-content: center; margin-top: 12px; white-space: nowrap; }
+}
