@@ -98,6 +98,24 @@ async function route(request, env) {
     await saveSettings(env.DB, value);
     return json(await getSettings(env.DB));
   }
+  // Páginas secundárias do site: lidas do pages.json que o build do site publica (uma página nova aparece sozinha).
+  if (pathname === '/api/admin/pages' && method === 'GET') {
+    const settings = await getSettings(env.DB);
+    let pages = [], problem = '';
+    try {
+      const res = await fetch(new URL('pages.json', env.SITE_URL), { headers: { accept: 'application/json' }, cf: { cacheTtl: 0 } });
+      if (!res.ok) problem = 'O site ainda não publicou a lista de páginas (pages.json). Faça o deploy do site primeiro.';
+      else {
+        const list = await res.json();
+        pages = (Array.isArray(list) ? list : [])
+          .filter((p) => p && /^[a-z0-9_-]{1,60}$/.test(p.id) && p.id !== 'home' && typeof p.href === 'string')
+          .map((p) => ({ id: p.id, label: String(p.label || p.id).slice(0, 40), href: p.href }));
+      }
+    } catch {
+      problem = 'Não consegui ler a lista de páginas do site agora.';
+    }
+    return json({ pages, order: settings.pageOrder, problem }, 200, { 'cache-control': 'no-store' });
+  }
   if (pathname === '/api/admin/export' && method === 'GET') {
     return json(await exportBackup(env.DB), 200, { 'cache-control': 'no-store', 'content-disposition': `attachment; filename="poseidonkk-backup-${new Date().toISOString().slice(0, 10)}.json"` });
   }

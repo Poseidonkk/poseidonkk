@@ -11,7 +11,8 @@ import { renderSocials } from './socials.js';
 import { initAccent } from './accent.js';
 import { initGlow } from './glow.js';
 import { initGlowTip } from './tip.js';
-import { renderNavigation } from './navigation.js';
+import { renderNavigation, loadPages, orderPages } from './navigation.js';
+import { mountHeader } from './header.js';
 import { initTopbar } from './topbar.js';
 import { initToTop } from './totop.js';
 import { initMobileNav } from './menu.js';
@@ -50,7 +51,8 @@ function loadErrorPanel() {
 }
 
 async function start() {
-  renderNavigation(); // links da barra, do menu da marca e do celular (antes de lista de desejos/redes mostrarem os seus)
+  mountHeader();
+  renderNavigation(); // seções da página na barra e no celular (antes de lista de desejos/redes mostrarem as suas)
   initTheme();
   initModal();
   state.layout = savedLayout();
@@ -92,7 +94,8 @@ async function start() {
   window.addEventListener('online', syncOnline);
 
   // Jogos e configurações do painel admin chegam juntos; as configurações nunca bloqueiam o site.
-  const [{ games, source }, settings] = await Promise.all([loadGames(), loadSettings()]);
+  const [{ games, source }, settings, found] = await Promise.all([loadGames(), loadSettings(), loadPages()]);
+  renderNavigation({ pages: orderPages(found, settings.pageOrder) }); // agora com as páginas do site (menu da marca)
   // Jogos na lista de desejos ficam à parte: sem nota, fora da biblioteca, das estatísticas e dos destaques.
   state.wishlist = games.filter((g) => g.status === 'wishlist');
   const library = games.filter((g) => g.status !== 'wishlist');

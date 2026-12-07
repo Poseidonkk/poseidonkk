@@ -1,70 +1,78 @@
-// Estrutura única da navegação do site. Barra superior, menu da marca (suspenso) e menu do celular são gerados daqui.
+// Navegação do site, em duas camadas:
+//   • BARRA SUPERIOR (e menu do celular): as seções da PÁGINA ATUAL. Cada seção se declara no próprio HTML com
+//     data-nav-label="Nome" (e o id da seção). data-nav-needs="wishlist|socials" faz o link só aparecer quando aquela parte existe.
+//   • MENU DA MARCA (o nome ao lado da logo): a lista de PÁGINAS do site. Só vira menu quando existe alguma página secundária.
 //
-// COMO ADICIONAR UMA PÁGINA NOVA NO FUTURO:
-//   1. Crie o arquivo da página (ex.: frontend/sobre.html) e liste-o em vite.config (entradas) e no sitemap.xml.
-//   2. Acrescente um item abaixo, como no exemplo "sobre" (kind: 'page'). Ele aparece sozinho na barra, no menu da marca e no celular.
-//   3. Para agrupar várias páginas num bloco do menu da marca, use { label: 'Mais', children: [ ...itens ] }.
-//   Nas páginas secundárias, chame `renderNavigation({ page: 'sobre' })`: os links de seção apontam de volta para "./#seção"
-//   e o item da página atual fica marcado.
-//
-// Campos: id · label · href · kind ('section' = âncora da página inicial | 'page' = outra página) · needs (só aparece quando
-// aquela parte existe: 'wishlist' | 'socials') · bar (false = fica só nos menus, não na barra superior).
+// Páginas secundárias são descobertas sozinhas: qualquer arquivo frontend/<nome>.html (menos index.html e os que começam
+// com "_") entra no build e no arquivo pages.json (veja vite.config.js). A ordem da lista é editada em admin → Páginas
+// e chega aqui como "pageOrder". A página inicial é sempre a primeira (biblioteca) e não pode ser movida.
+// Para criar uma página nova, veja frontend/_modelo-pagina.html.
 
 export const HOME = 'home';
+export const HOME_PAGE = { id: HOME, label: 'Biblioteca', href: './' };
 
-export const NAV = [
-  { id: 'biblioteca', label: 'Biblioteca', href: '#biblioteca', kind: 'section' },
-  { id: 'desejos', label: 'Lista de desejos', href: '#desejos', kind: 'section', needs: 'wishlist' },
-  { id: 'estatisticas', label: 'Estatísticas', href: '#estatisticas', kind: 'section' },
-  { id: 'socials', label: 'Redes', href: '#socials', kind: 'section', needs: 'socials' },
-  // Exemplo (descomente quando a página existir):
-  // { id: 'sobre', label: 'Sobre', href: 'sobre.html', kind: 'page' },
-];
+export const currentPage = () => document.documentElement.dataset.page || HOME;
 
-// Blocos para o menu da marca: itens soltos formam o bloco "Nesta página"; grupos (children) viram blocos com título.
-export function navGroups(items = NAV) {
-  const loose = items.filter((i) => !i.children);
-  const pages = loose.filter((i) => i.kind === 'page');
-  const sections = loose.filter((i) => i.kind !== 'page');
-  const groups = [];
-  if (sections.length) groups.push({ title: 'Nesta página', items: sections });
-  if (pages.length) groups.push({ title: 'Páginas', items: pages });
-  for (const g of items.filter((i) => i.children)) groups.push({ title: g.label, items: g.children });
-  return groups;
+// pages.json é gerado no build. Se não existir (ou o servidor devolver outra coisa), não há páginas secundárias.
+export async function loadPages() {
+  try {
+    const res = await fetch('./pages.json', { cache: 'no-cache' });
+    if (!res.ok) return [];
+    const list = await res.json();
+    return Array.isArray(list)
+      ? list.filter((p) => p && /^[a-z0-9_-]{1,60}$/.test(p.id) && typeof p.href === 'string' && p.id !== HOME).map((p) => ({ id: p.id, href: p.href, label: String(p.label || p.id).slice(0, 40) }))
+      : [];
+  } catch {
+    return [];
+  }
 }
 
-const flat = (items = NAV) => items.flatMap((i) => (i.children ? i.children : [i]));
+// Página inicial primeiro (fixa); as outras na ordem salva; páginas novas, que ainda não estão na ordem, vão para o fim (A–Z).
+export function orderPages(found = [], order = []) {
+  const rank = new Map((Array.isArray(order) ? order : []).map((id, i) => [id, i]));
+  const rest = [...found].sort((a, b) => (rank.has(a.id) ? rank.get(a.id) : 1e6) - (rank.has(b.id) ? rank.get(b.id) : 1e6) || a.label.localeCompare(b.label, 'pt-BR'));
+  return [HOME_PAGE, ...rest];
+}
 
-function link(item, page, cls) {
-  const a = document.createElement('a');
-  const onHome = page === HOME;
-  a.href = item.kind === 'section' && !onHome ? `./${item.href}` : item.href;
-  a.textContent = item.label;
-  if (cls) a.className = cls;
-  if (item.needs) { a.setAttribute(`data-needs-${item.needs}`, ''); a.hidden = true; }
-  if (item.kind === 'page' && item.id === page) a.setAttribute('aria-current', 'page');
+const mk = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; };
+
+function sectionLink(item, cls) {
+  const a = mk('a', cls, item.label);
+  a.href = `#${item.id}`;
+  if (item.needs) { a.setAttribute(`data-needs-${item.needs}`, ''); a.hidden = true; } // quem cria a parte (lista de desejos, redes) mostra o link
   return a;
 }
 
-export function renderNavigation({ page = HOME } = {}) {
-  const items = flat();
-  const bar = document.querySelector('.nav');
-  if (bar) bar.replaceChildren(...items.filter((i) => i.bar !== false).map((i) => link(i, page)));
+export function sectionsOfPage() {
+  return [...document.querySelectorAll('[data-nav-label][id]')].map((el) => ({ id: el.id, label: el.dataset.navLabel, needs: el.dataset.navNeeds || '' }));
+}
 
+export function renderNavigation({ pages = [HOME_PAGE] } = {}) {
+  const page = currentPage();
+  const sections = sectionsOfPage();
+
+  document.querySelector('.nav')?.replaceChildren(...sections.map((s) => sectionLink(s)));
+  document.getElementById('navMorePanel')?.replaceChildren(...sections.map((s) => sectionLink(s, 'drop__item')));
+
+  // Celular: seções da página e, se houver, as outras páginas do site.
   const mobile = document.getElementById('mobileNav');
   const tools = document.getElementById('mnavTools');
   if (mobile && tools) {
-    mobile.querySelectorAll(':scope > a').forEach((a) => a.remove());
-    tools.before(...items.map((i) => link(i, page)));
+    mobile.querySelectorAll(':scope > a, :scope > .mnav__label').forEach((n) => n.remove());
+    const extra = [];
+    if (pages.length > 1) {
+      extra.push(mk('p', 'mnav__label', 'Páginas'));
+      pages.forEach((p) => { const a = mk('a', 'mnav__page', p.label); a.href = p.href; if (p.id === page) a.setAttribute('aria-current', 'page'); extra.push(a); });
+    }
+    tools.before(...sections.map((s) => sectionLink(s)), ...extra);
   }
 
+  // Menu da marca: só existe quando há mais de uma página.
   const panel = document.getElementById('brandMenu');
   if (panel) {
-    panel.replaceChildren(...navGroups().flatMap((g) => {
-      const t = document.createElement('p');
-      t.className = 'brand__eyebrow';
-      t.textContent = g.title;
-      return [t, ...g.items.map((i) => link(i, page, 'brand__item'))];
-    }));
+    panel.replaceChildren(...(pages.length > 1
+      ? [mk('p', 'drop__eyebrow', 'Páginas do site'), ...pages.map((p) => { const a = mk('a', 'drop__item', p.label); a.href = p.href; if (p.id === page) a.setAttribute('aria-current', 'page'); return a; })]
+      : []));
   }
+  document.documentElement.classList.toggle('has-pages', pages.length > 1);
 }

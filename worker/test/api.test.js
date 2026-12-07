@@ -265,7 +265,7 @@ test('configurações públicas começam com o padrão', async () => {
   assert.equal(res.status, 200);
   const s = await res.json();
   assert.deepEqual(s.socials, []);
-  assert.ok(Object.entries(s.features).every(([k, v]) => v === (k !== 'brandMenuAlways')) && s.features.review && s.features.statsTimeline && s.features.wishlist);
+  assert.ok(Object.values(s.features).every((v) => v === true) && s.features.review && s.features.statsTimeline && s.features.wishlist);
   assert.match(s.wishlistUrl, /^https:\/\/store\.steampowered\.com\/wishlist\//);
   assert.equal(res.headers.get('access-control-allow-origin'), 'https://dono.github.io');
 });
@@ -587,4 +587,34 @@ test('etiquetas e capturas: limpeza, limites e PUT sem o campo não apaga', asyn
   assert.equal((await call(`/api/games/${created.id}`, { method: 'PUT', auth: true, body: { ...rest, tags: 'texto' } })).status, 400);
   const many = await (await call('/api/games', { method: 'POST', auth: true, body: game({ name: 'Muitas', steam_app_id: null, tags: Array.from({ length: 30 }, (_, i) => `t${i}`) }) })).json();
   assert.equal(many.tags.length, 12);
+});
+
+// ---------- ordem das páginas ----------
+
+test('ordem das páginas: salva só nomes válidos, sem repetir', async () => {
+  let res = await call('/api/admin/settings', { method: 'PUT', body: { pageOrder: ['sobre', 'guias', 'sobre'] }, auth: true });
+  assert.equal(res.status, 200);
+  assert.deepEqual((await (await call('/api/settings')).json()).pageOrder, ['sobre', 'guias']);
+  for (const bad of [{ pageOrder: ['home'] }, { pageOrder: ['../x'] }, { pageOrder: 'sobre' }, { pageOrder: [1] }]) {
+    res = await call('/api/admin/settings', { method: 'PUT', body: bad, auth: true });
+    assert.equal(res.status, 400, JSON.stringify(bad));
+  }
+});
+
+test('admin/páginas lê o pages.json do site e ignora o que é inválido', async () => {
+  const real = globalThis.fetch;
+  env.SITE_URL = 'https://dono.github.io/biblioteca/';
+  globalThis.fetch = async (u) => (String(u).endsWith('/pages.json')
+    ? new Response(JSON.stringify([{ id: 'sobre', label: 'Sobre', href: 'sobre.html' }, { id: 'home', label: 'x', href: 'x' }, { id: 'Ruim!', label: 'x', href: 'x' }]), { status: 200 })
+    : real(u));
+  try {
+    assert.equal((await call('/api/admin/pages')).status, 401);
+    const r = await (await call('/api/admin/pages', { auth: true })).json();
+    assert.deepEqual(r.pages, [{ id: 'sobre', label: 'Sobre', href: 'sobre.html' }]);
+    assert.deepEqual(r.order, ['sobre', 'guias']);
+    globalThis.fetch = async () => new Response('nope', { status: 404 });
+    const r2 = await (await call('/api/admin/pages', { auth: true })).json();
+    assert.deepEqual(r2.pages, []);
+    assert.ok(r2.problem);
+  } finally { globalThis.fetch = real; delete env.SITE_URL; }
 });

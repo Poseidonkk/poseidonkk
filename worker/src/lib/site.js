@@ -12,20 +12,19 @@ export const NETWORKS = [
 
 // Cada recurso é uma chave ligada/desligada no painel (aba Recursos). Tudo começa ligado.
 export const FEATURE_KEYS = [
-  'commentPreview', 'accentPicker', 'requirements', 'review', 'wishlist', 'screenshots', 'tags', 'fastImages', 'themeFade', 'bgGlow', 'collapseControls', 'collapseSearch', 'brandMenu', 'brandMenuAlways',
+  'commentPreview', 'accentPicker', 'requirements', 'review', 'wishlist', 'screenshots', 'tags', 'fastImages', 'themeFade', 'bgGlow', 'collapseControls', 'collapseSearch',
   'stats', 'statsStrip', 'statsStatus', 'statsGenres', 'statsTop', 'statsBands', 'statsHours', 'statsDecades', 'statsYears', 'statsTimeline',
 ];
 
-export const OFF_BY_DEFAULT = ['brandMenuAlways'];
-
 export const DEFAULT_SETTINGS = {
   socials: [],
-  // Tudo nasce ligado, menos o que está em OFF_BY_DEFAULT.
-  features: Object.fromEntries(FEATURE_KEYS.map((k) => [k, !OFF_BY_DEFAULT.includes(k)])),
+  features: Object.fromEntries(FEATURE_KEYS.map((k) => [k, true])),
+  pageOrder: [], // ordem das páginas secundárias no menu da marca (a página inicial é sempre a primeira)
   wishlistUrl: 'https://store.steampowered.com/wishlist/id/tonirj/',
 };
 
 const MAX_SOCIALS = 40;
+const MAX_PAGES = 60;
 
 // As tabelas são criadas na primeira vez que são usadas, então não é preciso rodar migração.
 const ready = new WeakSet();
@@ -81,19 +80,32 @@ export function validateSettings(b) {
       else wishlistUrl = u;
     }
   }
-  return { errors, value: { socials, features, wishlistUrl } };
+  // Ordem das páginas: só os nomes (ids), sem repetir.
+  let pageOrder = [];
+  if (b.pageOrder != null) {
+    if (!Array.isArray(b.pageOrder) || b.pageOrder.length > MAX_PAGES) errors.push('Ordem das páginas em formato inválido.');
+    else {
+      const seen = new Set();
+      for (const id of b.pageOrder) {
+        if (typeof id !== 'string' || !/^[a-z0-9_-]{1,60}$/.test(id) || id === 'home') { errors.push('Ordem das páginas: nome de página inválido.'); break; }
+        if (!seen.has(id)) { seen.add(id); pageOrder.push(id); }
+      }
+    }
+  }
+  return { errors, value: { socials, features, wishlistUrl, pageOrder } };
 }
 
 export async function getSettings(db) {
   await ensureSchema(db);
   const { results } = await db.prepare('SELECT key, value FROM settings').all();
-  const out = { socials: [...DEFAULT_SETTINGS.socials], features: { ...DEFAULT_SETTINGS.features }, wishlistUrl: DEFAULT_SETTINGS.wishlistUrl };
+  const out = { socials: [...DEFAULT_SETTINGS.socials], features: { ...DEFAULT_SETTINGS.features }, wishlistUrl: DEFAULT_SETTINGS.wishlistUrl, pageOrder: [] };
   for (const row of results) {
     try {
       const v = JSON.parse(row.value);
       if (row.key === 'socials' && Array.isArray(v)) out.socials = v;
       if (row.key === 'features' && v && typeof v === 'object') out.features = { ...out.features, ...v };
       if (row.key === 'wishlistUrl' && typeof v === 'string') out.wishlistUrl = v;
+      if (row.key === 'pageOrder' && Array.isArray(v)) out.pageOrder = v.filter((x) => typeof x === 'string');
     } catch { /* valor corrompido: usa o padrão */ }
   }
   return out;
@@ -103,7 +115,7 @@ export async function saveSettings(db, value) {
   await ensureSchema(db);
   const up = (key, v) =>
     db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, JSON.stringify(v));
-  await db.batch([up('socials', value.socials), up('features', value.features), up('wishlistUrl', value.wishlistUrl)]);
+  await db.batch([up('socials', value.socials), up('features', value.features), up('wishlistUrl', value.wishlistUrl), up('pageOrder', value.pageOrder ?? [])]);
 }
 
 // ---------- visitas ----------

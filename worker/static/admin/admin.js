@@ -425,6 +425,7 @@ async function syncHours() {
 const TABS = [
   ['games', 'Jogos'],
   ['socials', 'Redes sociais'],
+  ['pages', 'Páginas'],
   ['features', 'Recursos'],
   ['steam', 'Steam'],
   ['visits', 'Visitas'],
@@ -445,6 +446,7 @@ async function showTab(id) {
   try {
     if (id === 'games') await renderGamesTab(body);
     else if (id === 'socials') await renderSocialsTab(body);
+    else if (id === 'pages') await renderPagesTab(body);
     else if (id === 'features') await renderFeaturesTab(body);
     else if (id === 'steam') await renderSteamTab(body);
     else await renderVisitsTab(body);
@@ -573,7 +575,6 @@ async function renderSocialsTab(body) {
 }
 
 // Recursos agrupados por área do site. [chave, título, explicação]
-const OFF_BY_DEFAULT = ['brandMenuAlways']; // recursos que nascem desligados (igual ao worker)
 const FEATURE_GROUPS = [
   { title: 'Desempenho', text: 'Carregamento das imagens.', items: [
     ['fastImages', 'Imagens otimizadas', 'As capas da Steam passam por um serviço gratuito (images.weserv.nl) que entrega o tamanho certo em WebP, bem mais leve. Se o serviço falhar, o site usa a imagem original. Desligue se preferir que nenhum serviço de terceiros receba o endereço das imagens.'],
@@ -583,8 +584,6 @@ const FEATURE_GROUPS = [
     ['bgGlow', 'Fundo com as cores do destaque', 'O fundo da página vira um degradê com as cores do jogo em destaque e muda junto com o rodízio. O visitante ganha um botão no grupo "Tema" para ligar ou desligar (fica salvo no navegador dele) e, na primeira visita, uma dica mostra onde ele está. Desligado aqui, o fundo e o botão somem do site.'],
     ['collapseControls', 'Botões recolhidos (layout e tema)', 'Os grupos de botões de layout dos cards e de tema mostram só a opção escolhida. Ao passar o mouse sobre eles, abrem as outras opções; alguns segundos depois de o mouse sair, recolhem de novo. Só no computador.'],
     ['collapseSearch', 'Busca recolhida', 'A busca fica recolhida (só a lupa). Ao passar o mouse, abre; se o visitante clicar para escrever, continua aberta; se não, recolhe alguns segundos depois de o mouse sair. Só no computador.'],
-    ['brandMenu', 'Menu da marca em telas menores', 'Quando a janela é menor que o tamanho padrão (cerca de 1180 px), o nome "Poseidonkk" ao lado da logo vira um menu suspenso com as seções, e os links saem da barra superior. No celular continua o menu de sempre.'],
-    ['brandMenuAlways', 'Menu da marca como padrão do site', 'Mantém o menu suspenso da marca em qualquer largura de tela do computador, inclusive no tamanho padrão, no lugar dos links soltos na barra. Sobrepõe a opção acima. Nasce desligado: ligue só se gostar de como o menu ficou.'],
     ['accentPicker', 'Seletor de cor de destaque', 'Mostra o botão para o visitante escolher a cor de destaque (fica salvo só no navegador dele).'],
   ] },
   { title: 'Biblioteca e cards', text: 'A grade de jogos com nota.', items: [
@@ -620,6 +619,73 @@ function downloadJson(name, data) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ---------- páginas do site ----------
+// A lista vem do próprio site (pages.json, gerado no build): uma página nova aparece aqui sozinha.
+async function renderPagesTab(body) {
+  await loadSettings();
+  const data = await api('/api/admin/pages');
+  const byId = new Map(data.pages.map((p) => [p.id, p]));
+  // Ordem salva primeiro; páginas novas (ainda fora da ordem) no fim, de A a Z; páginas que não existem mais saem.
+  const saved = (data.order || []).filter((id) => byId.has(id));
+  const fresh = data.pages.filter((p) => !saved.includes(p.id)).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')).map((p) => p.id);
+  let draft = [...saved, ...fresh];
+  const list = h('div', { class: 'links' });
+
+  const draw = () => {
+    const rows = [
+      h('div', { class: 'link link--fixed' },
+        h('div', { class: 'link__move' }, h('span', { class: 'link__pos', title: 'A página inicial fica sempre em primeiro' }, '1')),
+        h('span', { class: 'link__net' }, 'Biblioteca'),
+        h('span', { class: 'hint' }, 'Página inicial · fixa, não pode ser movida')),
+      ...draft.map((id, i) => {
+        const p = byId.get(id);
+        const isNew = fresh.includes(id) && !saved.includes(id);
+        return h('div', { class: 'link', draggable: 'false', 'data-i': String(i) },
+          h('div', { class: 'link__move' },
+            h('button', { type: 'button', class: 'move', 'aria-label': `Subir ${p.label}`, title: 'Subir', disabled: i === 0, onclick: () => move(i, i - 1) }, '↑'),
+            h('span', { class: 'link__pos', title: 'Arraste para reordenar', onpointerdown: (e) => { e.currentTarget.closest('.link').draggable = true; } }, String(i + 2)),
+            h('button', { type: 'button', class: 'move', 'aria-label': `Descer ${p.label}`, title: 'Descer', disabled: i === draft.length - 1, onclick: () => move(i, i + 1) }, '↓')),
+          h('span', { class: 'link__net' }, p.label),
+          h('span', { class: 'hint' }, `${p.href}${isNew ? ' · nova (ainda sem posição salva)' : ''}`));
+      }),
+    ];
+    list.replaceChildren(...rows);
+  };
+  const move = (from, to) => {
+    if (to < 0 || to >= draft.length || from === to) return;
+    draft.splice(to, 0, draft.splice(from, 1)[0]);
+    draw();
+    list.querySelectorAll('.link:not(.link--fixed)')[to]?.querySelector(from < to ? '.move:last-child' : '.move:first-child')?.focus();
+  };
+  let dragFrom = -1;
+  list.addEventListener('dragstart', (e) => { dragFrom = Number(e.target.closest('.link')?.dataset.i ?? -1); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragFrom)); });
+  list.addEventListener('dragover', (e) => { if (dragFrom >= 0) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; list.querySelectorAll('.link').forEach((l) => l.classList.toggle('is-over', l === e.target.closest('.link'))); } });
+  list.addEventListener('drop', (e) => { e.preventDefault(); const to = Number(e.target.closest('.link')?.dataset.i ?? -1); const from = dragFrom; dragFrom = -1; if (to >= 0 && from >= 0) move(from, to); });
+  list.addEventListener('dragend', () => { dragFrom = -1; list.querySelectorAll('.link').forEach((l) => { l.draggable = false; l.classList.remove('is-over'); }); });
+  draw();
+
+  const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
+    save.disabled = true;
+    try {
+      await saveSettings({ pageOrder: draft });
+      toast('Ordem das páginas salva. Aparece no site em até 1 minuto.');
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      save.disabled = false;
+    }
+  } }, 'Salvar ordem');
+
+  body.replaceChildren(
+    h('section', { class: 'panel' },
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Páginas do site'), h('span', { class: 'sub' }, 'Esta é a ordem do menu que abre ao clicar no nome "Poseidonkk", ao lado da logo. As páginas secundárias são encontradas sozinhas: basta existir um arquivo da página no site. A biblioteca é a página inicial e fica sempre em primeiro. Use as setas ou arraste pelo número.'))),
+      data.problem && h('p', { class: 'form-error' }, data.problem),
+      !data.pages.length && !data.problem && h('p', { class: 'empty' }, 'O site ainda não tem páginas secundárias. Quando uma for publicada, ela aparece aqui e o nome ao lado da logo vira um menu.'),
+      list,
+      h('div', { class: 'actions' }, h('span', { class: 'hint' }, 'O menu só aparece no site quando existe pelo menos uma página secundária.'), save)),
+  );
 }
 
 async function renderFeaturesTab(body) {
@@ -694,7 +760,7 @@ async function renderFeaturesTab(body) {
 
   const group = (g) => {
     const rows = g.items.map(([key, title, text]) => {
-      const input = h('input', { type: 'checkbox', checked: OFF_BY_DEFAULT.includes(key) ? draft[key] === true : draft[key] !== false, onchange: (e) => { draft[key] = e.target.checked; if (g.master) syncMaster(); } });
+      const input = h('input', { type: 'checkbox', checked: draft[key] !== false, onchange: (e) => { draft[key] = e.target.checked; if (g.master) syncMaster(); } });
       return { key, node: h('label', { class: `switch${g.master && key !== g.master ? ' switch--sub' : ''}` }, input, h('span', { class: 'switch__ui', 'aria-hidden': 'true' }), h('span', { class: 'switch__txt' }, h('b', null, title), h('span', null, text))) };
     });
     const syncMaster = () => rows.forEach((r) => r.node.classList.toggle('is-off', draft[g.master] === false && r.key !== g.master));

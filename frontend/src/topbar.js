@@ -1,11 +1,10 @@
-// Barra superior: menu da marca, grupos de botões recolhíveis e busca recolhida.
-// Cada comportamento é um recurso do painel admin (veja featureOn) e só vale no computador (≥ 721 px);
-// no celular a barra já é compacta, com o menu próprio (menu.js).
+// Barra superior: menu da marca (páginas), menu "Seções" quando a barra não comporta os links, e os botões e a busca que recolhem.
+// Recolher é recurso do painel admin (featureOn) e só vale no computador (≥ 721 px): no celular a barra já é compacta (menu.js).
 import { featureOn } from './store.js';
 
 const DESKTOP = matchMedia('(min-width: 721px)');
-const NARROW = matchMedia('(max-width: 1180px)'); // "tamanho padrão" = acima disso a barra tem espaço para os links
 const root = document.documentElement;
+const SLACK = 80; // folga para um grupo de botões abrir sem empurrar os links
 
 // Recolhe/expande um elemento: abre ao passar o mouse (ou foco/toque) e fecha depois de um tempo sem o ponteiro por cima.
 function autoCollapse(el, { holdOpen = () => false, mouseDelay = 2200, touchDelay = 4500 } = {}) {
@@ -20,7 +19,7 @@ function autoCollapse(el, { holdOpen = () => false, mouseDelay = 2200, touchDela
   el.addEventListener('pointerleave', later);
   el.addEventListener('focusin', open);
   el.addEventListener('focusout', later);
-  el.addEventListener('click', () => { open(); later(); }); // escolheu algo ou tocou: conta o tempo a partir daí (se o ponteiro sair antes, vale o mais recente)
+  el.addEventListener('click', () => { open(); later(); });
   return { open, later, reset() { clearTimeout(timer); el.classList.remove('is-open'); } };
 }
 
@@ -33,7 +32,6 @@ function initCollapse() {
 
   const segCtl = segs.map((s) => autoCollapse(s));
   const searchCtl = search && autoCollapse(search, { holdOpen: () => document.activeElement === input || !!input.value.trim(), mouseDelay: 2500 });
-  // Terminou de escrever e apagou: recolhe depois do tempo normal.
   input?.addEventListener('input', () => { if (!input.value.trim() && document.activeElement !== input) searchCtl.later(); });
   input?.addEventListener('blur', () => searchCtl.later());
 
@@ -47,37 +45,61 @@ function initCollapse() {
   sync();
 }
 
-// Menu da marca: o nome ao lado da logo vira um menu suspenso com as seções (e, no futuro, as páginas do site).
-function initBrandMenu() {
-  const btn = document.getElementById('brandBtn');
-  const panel = document.getElementById('brandMenu');
-  const brand = btn?.closest('.brand');
-  if (!btn || !panel) return;
-  const always = featureOn('brandMenuAlways'); // padrão do site em qualquer largura (sobrepõe a regra por largura)
-  const responsive = featureOn('brandMenu');
+// Menu suspenso genérico (marca e "Seções"): abre no clique, fecha ao escolher, clicar fora ou Esc.
+function dropdown(wrap, btn, panel, enabled = () => true) {
+  if (!wrap || !btn || !panel) return { close() {} };
   let open = false;
-
-  const setOpen = (next, restoreFocus = false) => {
+  const set = (next, restoreFocus = false) => {
     open = next;
-    brand.classList.toggle('is-open', open);
+    wrap.classList.toggle('is-open', open);
     btn.setAttribute('aria-expanded', String(open));
     if (!open && restoreFocus) btn.focus();
   };
-  const sync = () => {
-    const menuMode = DESKTOP.matches && (always || (responsive && NARROW.matches));
-    root.classList.toggle('has-brand-menu', menuMode);
-    if (!menuMode && open) setOpen(false);
+  btn.addEventListener('click', () => { if (enabled()) set(!open); });
+  panel.addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });
+  document.addEventListener('pointerdown', (e) => { if (open && !wrap.contains(e.target)) set(false); });
+  document.addEventListener('keydown', (e) => { if (open && e.key === 'Escape') set(false, true); });
+  return { close: () => set(false) };
+}
+
+// A barra mostra as seções da página. Se elas e os controles não cabem juntos, os links viram o menu "Seções".
+function initFit(brandMenu, moreMenu) {
+  const inner = document.querySelector('.topbar__in');
+  const nav = document.querySelector('.nav');
+  const brand = document.querySelector('.brand');
+  const tools = document.querySelector('.tools');
+  if (!inner || !nav || !tools) return;
+  let raf = 0;
+  const visible = (el) => el.getClientRects().length > 0;
+
+  const measure = () => {
+    raf = 0;
+    root.classList.remove('nav-compact');
+    root.classList.toggle('has-brand-menu', DESKTOP.matches && root.classList.contains('has-pages'));
+    if (!DESKTOP.matches || !nav.children.length) return;
+    const gap = parseFloat(getComputedStyle(inner).columnGap) || 20;
+    const kids = [...tools.children].filter(visible);
+    const toolsW = kids.reduce((n, c) => n + (c.matches('.search:not(.is-collapsible)') ? 170 : c.offsetWidth), 0) + 10 * Math.max(0, kids.length - 1);
+    const cs = getComputedStyle(inner);
+    const avail = inner.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const need = brand.offsetWidth + nav.offsetWidth + toolsW + gap * 2 + SLACK;
+    root.classList.toggle('nav-compact', need > avail);
+    if (!root.classList.contains('nav-compact')) moreMenu.close();
+    if (!root.classList.contains('has-brand-menu')) brandMenu.close();
   };
-  btn.addEventListener('click', () => setOpen(!open));
-  panel.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
-  document.addEventListener('pointerdown', (e) => { if (open && !brand.contains(e.target)) setOpen(false); });
-  document.addEventListener('keydown', (e) => { if (open && e.key === 'Escape') setOpen(false, true); });
-  DESKTOP.addEventListener('change', sync);
-  NARROW.addEventListener('change', sync);
-  sync();
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
+  new ResizeObserver(schedule).observe(inner);
+  new MutationObserver(schedule).observe(nav, { attributes: true, attributeFilter: ['hidden'], subtree: true, childList: true }); // lista de desejos/redes aparecendo
+  document.fonts?.ready.then(schedule);
+  DESKTOP.addEventListener('change', schedule);
+  window.addEventListener('pk-nav-changed', schedule);
+  measure();
 }
 
 export function initTopbar() {
-  initBrandMenu();
+  const brandWrap = document.querySelector('.brand');
+  const brandMenu = dropdown(brandWrap, document.getElementById('brandBtn'), document.getElementById('brandMenu'), () => root.classList.contains('has-brand-menu'));
+  const moreMenu = dropdown(document.getElementById('navMore'), document.getElementById('navMoreBtn'), document.getElementById('navMorePanel'));
   initCollapse();
+  initFit(brandMenu, moreMenu);
 }
