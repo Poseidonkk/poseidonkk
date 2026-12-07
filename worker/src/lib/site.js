@@ -12,14 +12,15 @@ export const NETWORKS = [
 
 // Cada recurso é uma chave ligada/desligada no painel (aba Recursos). Tudo começa ligado.
 export const FEATURE_KEYS = [
-  'commentPreview', 'accentPicker', 'requirements', 'review', 'wishlist', 'screenshots', 'tags', 'fastImages', 'themeFade', 'bgGlow', 'collapseControls', 'collapseSearch',
+  'commentPreview', 'accentPicker', 'requirements', 'review', 'wishlist', 'screenshots', 'tags', 'fastImages', 'themeFade', 'bgGlow', 'collapseControls', 'collapseSearch', 'glowSlider',
   'stats', 'statsStrip', 'statsStatus', 'statsGenres', 'statsTop', 'statsBands', 'statsHours', 'statsDecades', 'statsYears', 'statsTimeline',
 ];
 
 export const DEFAULT_SETTINGS = {
   socials: [],
   features: Object.fromEntries(FEATURE_KEYS.map((k) => [k, true])),
-  collapseDelays: { controls: 1.1, search: 2.5 }, // segundos que os botões/busca recolhidos ficam abertos depois que o mouse sai
+  glowBoost: 3, // multiplicador do fundo em degradê quando o visitante põe a barra em 100% (0% = intensidade atual)
+  collapseDelays: { controls: 1.1, search: 2.5, accent: 0.8 }, // segundos que os botões/busca recolhidos ficam abertos depois que o mouse sai
   pageOrder: [], // ordem das páginas secundárias no menu da marca (a página inicial é sempre a primeira)
   wishlistUrl: 'https://store.steampowered.com/wishlist/id/tonirj/',
 };
@@ -92,6 +93,13 @@ export function validateSettings(b) {
       else collapseDelays[k] = Math.round(n * 10) / 10;
     }
   }
+  // Multiplicador do fundo em degradê (barra do seletor de cor em 100%).
+  let glowBoost = DEFAULT_SETTINGS.glowBoost;
+  if (b.glowBoost != null) {
+    const n = Number(b.glowBoost);
+    if (!Number.isFinite(n) || n < 1 || n > 10) errors.push('Intensidade do fundo: use um valor entre 1 e 10.');
+    else glowBoost = Math.round(n * 10) / 10;
+  }
   // Ordem das páginas: só os nomes (ids), sem repetir.
   let pageOrder = [];
   if (b.pageOrder != null) {
@@ -104,13 +112,13 @@ export function validateSettings(b) {
       }
     }
   }
-  return { errors, value: { socials, features, wishlistUrl, pageOrder, collapseDelays } };
+  return { errors, value: { socials, features, wishlistUrl, pageOrder, collapseDelays, glowBoost } };
 }
 
 export async function getSettings(db) {
   await ensureSchema(db);
   const { results } = await db.prepare('SELECT key, value FROM settings').all();
-  const out = { socials: [...DEFAULT_SETTINGS.socials], features: { ...DEFAULT_SETTINGS.features }, wishlistUrl: DEFAULT_SETTINGS.wishlistUrl, pageOrder: [], collapseDelays: { ...DEFAULT_SETTINGS.collapseDelays } };
+  const out = { socials: [...DEFAULT_SETTINGS.socials], features: { ...DEFAULT_SETTINGS.features }, wishlistUrl: DEFAULT_SETTINGS.wishlistUrl, pageOrder: [], collapseDelays: { ...DEFAULT_SETTINGS.collapseDelays }, glowBoost: DEFAULT_SETTINGS.glowBoost };
   for (const row of results) {
     try {
       const v = JSON.parse(row.value);
@@ -118,6 +126,7 @@ export async function getSettings(db) {
       if (row.key === 'features' && v && typeof v === 'object') out.features = { ...out.features, ...v };
       if (row.key === 'wishlistUrl' && typeof v === 'string') out.wishlistUrl = v;
       if (row.key === 'collapseDelays' && v && typeof v === 'object') out.collapseDelays = { ...out.collapseDelays, ...v };
+      if (row.key === 'glowBoost' && typeof v === 'number') out.glowBoost = v;
       if (row.key === 'pageOrder' && Array.isArray(v)) out.pageOrder = v.filter((x) => typeof x === 'string');
     } catch { /* valor corrompido: usa o padrão */ }
   }
@@ -128,7 +137,7 @@ export async function saveSettings(db, value) {
   await ensureSchema(db);
   const up = (key, v) =>
     db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, JSON.stringify(v));
-  await db.batch([up('socials', value.socials), up('features', value.features), up('wishlistUrl', value.wishlistUrl), up('pageOrder', value.pageOrder ?? []), up('collapseDelays', value.collapseDelays ?? DEFAULT_SETTINGS.collapseDelays)]);
+  await db.batch([up('socials', value.socials), up('features', value.features), up('wishlistUrl', value.wishlistUrl), up('pageOrder', value.pageOrder ?? []), up('collapseDelays', value.collapseDelays ?? DEFAULT_SETTINGS.collapseDelays), up('glowBoost', value.glowBoost ?? DEFAULT_SETTINGS.glowBoost)]);
 }
 
 // ---------- visitas ----------

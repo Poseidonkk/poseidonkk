@@ -18,6 +18,7 @@ async function start() {
   const [settings, found] = await Promise.all([loadSettings(), loadPages()]);
   state.features = settings.features;
   state.collapseDelays = settings.collapseDelays;
+  state.glowBoost = settings.glowBoost;
   renderNavigation({ pages: orderPages(found, settings.pageOrder) });
   initAccent(featureOn('accentPicker'));
   const glow = document.getElementById('glowBtn');

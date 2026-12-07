@@ -622,9 +622,25 @@ test('admin/páginas lê o pages.json do site e ignora o que é inválido', asyn
 test('tempos de recolher: valores entre 0,2 e 30 segundos', async () => {
   let res = await call('/api/admin/settings', { method: 'PUT', body: { collapseDelays: { controls: 0.6, search: 4 } }, auth: true });
   assert.equal(res.status, 200);
-  assert.deepEqual((await (await call('/api/settings')).json()).collapseDelays, { controls: 0.6, search: 4 });
+  assert.deepEqual((await (await call('/api/settings')).json()).collapseDelays, { controls: 0.6, search: 4, accent: 0.8 });
   for (const bad of [{ controls: 0 }, { search: 99 }, { controls: 'abc' }]) {
     res = await call('/api/admin/settings', { method: 'PUT', body: { collapseDelays: bad }, auth: true });
+    assert.equal(res.status, 400, JSON.stringify(bad));
+  }
+});
+
+test('intensidade do fundo e tempo do seletor: limites e padrões', async () => {
+  const def = await (await call('/api/admin/settings', { auth: true })).json();
+  assert.equal(def.glowBoost, 3);
+  assert.equal(def.collapseDelays.accent, 0.8);
+  assert.equal(def.features.glowSlider, true);
+  let res = await call('/api/admin/settings', { method: 'PUT', body: { glowBoost: 5.5, collapseDelays: { accent: 1.5 } }, auth: true });
+  assert.equal(res.status, 200);
+  const pub = await (await call('/api/settings')).json();
+  assert.equal(pub.glowBoost, 5.5);
+  assert.equal(pub.collapseDelays.accent, 1.5);
+  for (const bad of [{ glowBoost: 0.5 }, { glowBoost: 11 }, { glowBoost: 'x' }, { collapseDelays: { accent: 0 } }]) {
+    res = await call('/api/admin/settings', { method: 'PUT', body: bad, auth: true });
     assert.equal(res.status, 400, JSON.stringify(bad));
   }
 });

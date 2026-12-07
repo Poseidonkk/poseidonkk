@@ -2,6 +2,8 @@
 // A escolha fica no navegador do visitante. O painel admin pode desligar o recurso (aí tudo volta ao padrão).
 
 import { h, icon } from './util.js';
+import { state } from './store.js';
+import { glowAvailable, getGlowLevel, setGlowLevel, glowOn } from './glow.js';
 
 const KEY = 'pk-accent';
 const CACHE = 'pk-accent-vars';
@@ -91,10 +93,31 @@ export function initAccent(enabled) {
     }, icon('check', 14)),
   );
   const label = h('span', { class: 'accent__name' });
+  // Barra de intensidade do fundo em degradê (só na página inicial, onde existe o destaque, e se o admin deixou ligada).
+  const showLevel = glowAvailable() && !!document.getElementById('hero');
+  const range = h('input', { type: 'range', class: 'accent__range', min: '0', max: '100', step: '1', 'aria-label': 'Intensidade do fundo em degradê' });
+  const pct = h('output', { class: 'accent__pct' });
+  const level = showLevel && h('div', { class: 'accent__level' },
+    h('p', { class: 'accent__title' }, 'Intensidade do fundo'),
+    h('div', { class: 'accent__rangeRow' }, range, pct));
+  const paintLevel = () => {
+    const v = Number(range.value);
+    range.style.setProperty('--pct', `${v}%`);
+    pct.textContent = `${v}%`;
+    range.setAttribute('aria-valuetext', v === 0 ? '0%, intensidade original' : `${v}%`);
+    level.classList.toggle('is-off', !glowOn());
+  };
+  if (level) {
+    range.value = String(getGlowLevel());
+    range.addEventListener('input', () => { setGlowLevel(Number(range.value)); paintLevel(); });
+    window.addEventListener('pk-glow-toggled', paintLevel);
+    paintLevel();
+  }
   pop.replaceChildren(
     h('p', { class: 'accent__title' }, 'Cor de destaque'),
     h('div', { class: 'accent__grid', role: 'radiogroup', 'aria-label': 'Cor de destaque' }, swatches),
     label,
+    level || null,
   );
 
   function paint() {
@@ -119,6 +142,8 @@ export function initAccent(enabled) {
   // Abre ao passar o mouse (com mouse) ou ao clicar/tocar; fecha com Esc, clique fora ou ao sair do mouse.
   let hoverTimer = 0;
   let pinned = false;
+  let dragging = false; // arrastando a barra: o painel não fecha mesmo que o mouse saia dele
+  const closeDelay = () => Math.round((Number(state.collapseDelays?.accent) || 0.8) * 1000);
   const setOpen = (open) => {
     wrap.classList.toggle('is-open', open);
     btn.setAttribute('aria-expanded', String(open));
@@ -128,8 +153,14 @@ export function initAccent(enabled) {
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
   wrap.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && fine.matches) { clearTimeout(hoverTimer); setOpen(true); } });
   wrap.addEventListener('pointerleave', (e) => {
-    if (e.pointerType !== 'mouse' || pinned) return;
-    hoverTimer = setTimeout(() => setOpen(false), 220);
+    if (e.pointerType !== 'mouse' || pinned || dragging) return;
+    hoverTimer = setTimeout(() => setOpen(false), closeDelay());
+  });
+  range.addEventListener('pointerdown', () => { dragging = true; });
+  addEventListener('pointerup', (e) => {
+    if (!dragging) return;
+    dragging = false;
+    if (e.pointerType === 'mouse' && !pinned && !wrap.matches(':hover')) hoverTimer = setTimeout(() => setOpen(false), closeDelay());
   });
   document.addEventListener('pointerdown', (e) => { if (!wrap.contains(e.target)) setOpen(false); });
   wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && wrap.classList.contains('is-open')) { setOpen(false); btn.focus(); } });

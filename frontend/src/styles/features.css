@@ -149,6 +149,20 @@
 .swatch:active { transform: scale(0.92); }
 @media (hover: hover) and (pointer: fine) { .swatch:hover { transform: scale(1.1); } }
 .accent__name { display: block; margin-top: 14px; font-size: 0.8125rem; color: var(--text-2); }
+.accent__level { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); transition: opacity 200ms var(--ease-out); }
+.accent__level .accent__title { margin-bottom: 8px; }
+.accent__level.is-off { opacity: 0.5; }
+.accent__rangeRow { display: flex; align-items: center; gap: 12px; }
+.accent__pct { min-width: 2.75rem; text-align: right; font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+/* Barra: trilho fino que enche na cor de destaque, botão redondo com brilho (mesmo desenho dos botões do site). */
+.accent__range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 28px; margin: 0; background: none; cursor: pointer; --pct: 0%; }
+.accent__range::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--accent) var(--pct), var(--line-strong) var(--pct)); }
+.accent__range::-moz-range-track { height: 6px; border-radius: 999px; background: var(--line-strong); }
+.accent__range::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--accent); }
+.accent__range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; border: 0; background: var(--accent); box-shadow: 0 0 0 3px var(--surface), 0 0 14px var(--accent-glow); transition: transform var(--dur-press) var(--ease-out); }
+.accent__range::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; border: 0; background: var(--accent); box-shadow: 0 0 0 3px var(--surface), 0 0 14px var(--accent-glow); }
+.accent__range:active::-webkit-slider-thumb { transform: scale(1.15); }
+.accent__range:focus-visible { outline: 2px solid var(--highlight); outline-offset: 4px; border-radius: 8px; }
 @media (max-width: 720px) { .accent__pop { right: auto; left: 0; transform-origin: top left; } }
 
 /* Voltar ao topo: some quando a página está no início e fica translúcido quando parada. */
@@ -383,9 +397,9 @@ html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-mo
   transition: opacity 700ms var(--ease-out), --glow-a 1000ms ease, --glow-b 1000ms ease;
   --ga: 34%; --gb: 28%; --gc: 9%;
   background:
-    radial-gradient(1200px 720px at 10% -8%, color-mix(in srgb, var(--glow-a) var(--ga), transparent), transparent 72%),
-    radial-gradient(1000px 720px at 94% 16%, color-mix(in srgb, var(--glow-b) var(--gb), transparent), transparent 70%),
-    linear-gradient(180deg, color-mix(in srgb, var(--glow-a) var(--gc), transparent), transparent 65%);
+    radial-gradient(calc(1200px * var(--glow-s, 1)) calc(720px * var(--glow-s, 1)) at 10% -8%, color-mix(in srgb, var(--glow-a) min(90%, calc(var(--ga) * var(--glow-k, 1))), transparent), transparent 72%),
+    radial-gradient(calc(1000px * var(--glow-s, 1)) calc(720px * var(--glow-s, 1)) at 94% 16%, color-mix(in srgb, var(--glow-b) min(90%, calc(var(--gb) * var(--glow-k, 1))), transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--glow-a) min(60%, calc(var(--gc) * var(--glow-k, 1))), transparent), transparent calc(65% * var(--glow-s, 1)));
 }
 html.has-glow .page-glow { opacity: 1; }
 :root[data-theme='amoled'] .page-glow { --ga: 26%; --gb: 22%; --gc: 6%; }

@@ -582,9 +582,10 @@ const FEATURE_GROUPS = [
   { title: 'Topo do site', text: 'Cabeçalho e controles do visitante.', items: [
     ['themeFade', 'Transição ao trocar de tema', 'Faz um fade suave quando o visitante troca entre escuro, AMOLED e claro. Desligue para a troca ser instantânea (o mais leve possível). Navegadores sem suporte sempre trocam na hora.'],
     ['bgGlow', 'Fundo com as cores do destaque', 'O fundo da página vira um degradê com as cores do jogo em destaque e muda junto com o rodízio. O visitante ganha um botão no grupo "Tema" para ligar ou desligar (fica salvo no navegador dele) e, na primeira visita, uma dica mostra onde ele está. Desligado aqui, o fundo e o botão somem do site.'],
-    ['collapseControls', 'Botões recolhidos (layout e tema)', 'Os grupos de botões de layout dos cards e de tema mostram só a opção escolhida. Ao passar o mouse sobre eles, abrem as outras opções; alguns segundos depois de o mouse sair, recolhem de novo. Só no computador.', 'controls'],
-    ['collapseSearch', 'Busca recolhida', 'A busca fica recolhida (só a lupa). Ao passar o mouse, abre; se o visitante clicar para escrever, continua aberta; se não, recolhe alguns segundos depois de o mouse sair. Só no computador.', 'search'],
-    ['accentPicker', 'Seletor de cor de destaque', 'Mostra o botão para o visitante escolher a cor de destaque (fica salvo só no navegador dele).'],
+    ['collapseControls', 'Botões recolhidos (layout e tema)', 'Os grupos de botões de layout dos cards e de tema mostram só a opção escolhida. Ao passar o mouse sobre eles, abrem as outras opções; alguns segundos depois de o mouse sair, recolhem de novo. Só no computador.', ['controls']],
+    ['collapseSearch', 'Busca recolhida', 'A busca fica recolhida (só a lupa). Ao passar o mouse, abre; se o visitante clicar para escrever, continua aberta; se não, recolhe alguns segundos depois de o mouse sair. Só no computador.', ['search']],
+    ['accentPicker', 'Seletor de cor de destaque', 'Mostra o botão para o visitante escolher a cor de destaque (fica salvo só no navegador dele).', ['accent']],
+    ['glowSlider', 'Barra de intensidade do fundo', 'Dentro do seletor de cor, uma barra deixa o visitante aumentar o brilho do fundo em degradê (útil em telas muito largas, onde o efeito quase não aparece). 0% é a intensidade atual do site; 100% é o multiplicador definido abaixo. Precisa do seletor de cor e do fundo em degradê ligados.', { key: 'glowBoost', label: 'Intensidade em 100%: multiplicar por', unit: '× (1 a 10)', min: 1, max: 10, step: 0.5 }],
   ] },
   { title: 'Biblioteca e cards', text: 'A grade de jogos com nota.', items: [
     ['tags', 'Etiquetas pessoais', 'Mostra as etiquetas nos cards e na janela do jogo, e o filtro "Etiqueta". Desligar só esconde; as etiquetas continuam salvas.'],
@@ -691,12 +692,13 @@ async function renderPagesTab(body) {
 async function renderFeaturesTab(body) {
   await loadSettings();
   const draft = { ...state.settings.features };
-  const delays = { controls: 1.1, search: 2.5, ...(state.settings.collapseDelays || {}) };
+  const delays = { controls: 1.1, search: 2.5, accent: 0.8, ...(state.settings.collapseDelays || {}) };
+  const misc = { glowBoost: state.settings.glowBoost ?? 3 };
   const wish = { url: state.settings.wishlistUrl ?? '' };
   const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
     save.disabled = true;
     try {
-      await saveSettings({ features: draft, wishlistUrl: wish.url, collapseDelays: { controls: Number(delays.controls), search: Number(delays.search) } });
+      await saveSettings({ features: draft, wishlistUrl: wish.url, collapseDelays: { controls: Number(delays.controls), search: Number(delays.search), accent: Number(delays.accent) }, glowBoost: Number(misc.glowBoost) });
       toast('Recursos salvos. Aparecem no site em até 1 minuto.');
     } catch (err) {
       toast(err.message, true);
@@ -760,13 +762,13 @@ async function renderFeaturesTab(body) {
   const wishInput = h('input', { class: 'input', type: 'url', inputmode: 'url', placeholder: 'https://store.steampowered.com/wishlist/id/seu-perfil/', value: wish.url, oninput: (e) => { wish.url = e.target.value.trim(); } });
 
   const group = (g) => {
-    const rows = g.items.map(([key, title, text, delayKey]) => {
+    const rows = g.items.map(([key, title, text, spec]) => {
       const input = h('input', { type: 'checkbox', checked: draft[key] !== false, onchange: (e) => { draft[key] = e.target.checked; if (g.master) syncMaster(); } });
       const sw = h('label', { class: `switch${g.master && key !== g.master ? ' switch--sub' : ''}` }, input, h('span', { class: 'switch__ui', 'aria-hidden': 'true' }), h('span', { class: 'switch__txt' }, h('b', null, title), h('span', null, text)));
-      if (!delayKey) return { key, node: sw };
-      // Tempo que fica aberto depois que o mouse sai (segundos).
-      const num = h('input', { class: 'input input--num', type: 'number', min: '0.2', max: '30', step: '0.1', inputmode: 'decimal', 'aria-label': `Tempo aberto: ${title}`, value: String(delays[delayKey]), oninput: (e) => { delays[delayKey] = e.target.value; } });
-      return { key, node: h('div', { class: 'switchrow' }, sw, h('label', { class: 'delay' }, h('span', null, 'Fica aberto depois que o mouse sai:'), num, h('span', null, 'segundos'))) };
+      if (!spec) return { key, node: sw };
+      const fields = (Array.isArray(spec) ? spec : [spec]).map((f) => (typeof f === 'string' ? { obj: delays, key: f, label: 'Fica aberto depois que o mouse sai:', unit: 'segundos', min: 0.2, max: 30, step: 0.1 } : { obj: misc, ...f }));
+      const inputs = fields.map((f) => h('label', { class: 'delay' }, h('span', null, f.label), h('input', { class: 'input input--num', type: 'number', min: String(f.min), max: String(f.max), step: String(f.step), inputmode: 'decimal', 'aria-label': `${f.label} ${title}`, value: String(f.obj[f.key]), oninput: (e) => { f.obj[f.key] = e.target.value; } }), h('span', null, f.unit)));
+      return { key, node: h('div', { class: 'switchrow' }, sw, ...inputs) };
     });
     const syncMaster = () => rows.forEach((r) => r.node.classList.toggle('is-off', draft[g.master] === false && r.key !== g.master));
     if (g.master) syncMaster();

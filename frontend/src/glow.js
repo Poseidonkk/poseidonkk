@@ -1,7 +1,7 @@
 // Fundo em degradê com as cores do jogo em destaque (muda junto com o rodízio do hero).
 // As cores vêm de uma miniatura da própria imagem do jogo; se não der para ler (rede, CORS), usa a cor gerada do jogo.
 // O visitante liga/desliga pelo botão do grupo "Tema"; o painel admin pode remover o recurso (aí o botão some).
-import { featureOn } from './store.js';
+import { featureOn, state } from './store.js';
 import { hue, resized } from './util.js';
 
 const KEY = 'pk-glow';
@@ -71,6 +71,25 @@ async function colorsOf(g) {
   return colors;
 }
 
+// Intensidade escolhida pelo visitante (barra do seletor de cor): 0 = intensidade atual do site, 100 = multiplicador do admin.
+const LEVEL = 'pk-glow-level';
+export const glowAvailable = () => featureOn('bgGlow') && featureOn('glowSlider') && featureOn('accentPicker');
+export function getGlowLevel() {
+  const n = Number(safeGet(LEVEL));
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : 0;
+}
+// k = quanto o brilho multiplica; s = quanto o degradê cresce (em telas enormes o efeito também fica maior, não só mais forte).
+function applyLevel(pct) {
+  const boost = Math.min(10, Math.max(1, Number(state.glowBoost) || 3));
+  const k = glowAvailable() ? 1 + (boost - 1) * (pct / 100) : 1;
+  layer?.style.setProperty('--glow-k', k.toFixed(3));
+  layer?.style.setProperty('--glow-s', (1 + (k - 1) * 0.35).toFixed(3));
+}
+export function setGlowLevel(pct) {
+  safeSet(LEVEL, String(pct));
+  applyLevel(pct);
+}
+export const glowOn = () => safeGet(KEY) !== 'off';
 const wanted = () => featureOn('bgGlow') && safeGet(KEY) !== 'off';
 let layer = null, current = null, token = 0;
 
@@ -89,6 +108,7 @@ export function initGlow() {
   layer = document.getElementById('pageGlow');
   const btn = document.getElementById('glowBtn');
   if (!layer) return;
+  applyLevel(getGlowLevel());
   const available = featureOn('bgGlow');
   if (btn) btn.hidden = !available; // desligado no admin: o botão some do site
   if (!available) { root.classList.remove('has-glow'); return; }
