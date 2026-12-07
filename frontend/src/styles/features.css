@@ -163,7 +163,17 @@
 .accent__range::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; border: 0; background: var(--accent); box-shadow: 0 0 0 3px var(--surface), 0 0 14px var(--accent-glow); }
 .accent__range:active::-webkit-slider-thumb { transform: scale(1.15); }
 .accent__range:focus-visible { outline: 2px solid var(--highlight); outline-offset: 4px; border-radius: 8px; }
-@media (max-width: 720px) { .accent__pop { right: auto; left: 0; transform-origin: top left; } }
+/* Celular: painel compacto (2 linhas de 6 cores) que nunca passa da tela; se faltar altura, rola por dentro (sem barra visível). */
+@media (max-width: 720px) {
+  .accent__pop { right: auto; left: 0; transform-origin: top left; width: min(300px, calc(100vw - 32px)); padding: 14px; max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .accent__pop::-webkit-scrollbar { display: none; }
+  .accent__title { margin-bottom: 8px; }
+  .accent__grid { grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .accent__name { margin-top: 10px; }
+  .accent__level { margin-top: 10px; padding-top: 8px; }
+  .accent__level .accent__title { margin-bottom: 2px; }
+}
+@media (max-height: 520px) { .accent__pop { padding: 10px 12px; } .accent__name { display: none; } }
 
 /* Voltar ao topo: some quando a página está no início e fica translúcido quando parada. */
 .totop {
@@ -532,3 +542,37 @@ html[data-page]:not([data-page='home']) [data-only-home] { display: none !import
 .mnav__label { margin: 8px 16px 2px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--highlight); }
 .topbar:empty { min-height: 76px; }
 @media (max-width: 720px) { .topbar:empty { min-height: 60px; } }
+
+/* ---------- Comentários nos cards (opção do visitante) e "Mais filtros" ---------- */
+html[data-comments='hide'] .card__peek, html[data-comments='hide'] .card__x-c, html[data-comments='hide'] .slide__quote { display: none !important; }
+html:not([data-comments='hide']) .card__x-d { display: none !important; }
+.cmt-btn { gap: 10px; }
+.mini-switch { position: relative; width: 28px; height: 16px; border-radius: 999px; background: var(--line-strong); transition: background 180ms var(--ease-out); flex: none; }
+.mini-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text); transition: transform 200ms var(--ease-out), background 180ms; }
+.cmt-btn[aria-pressed='true'] .mini-switch { background: var(--accent); }
+.cmt-btn[aria-pressed='true'] .mini-switch::after { transform: translateX(12px); background: var(--accent-fg); }
+.more-btn[hidden], .cmt-btn[hidden] { display: none !important; }
+.more-btn__n { min-width: 18px; height: 18px; padding: 0 5px; display: inline-grid; place-items: center; border-radius: 999px; font-size: 0.6875rem; font-weight: 700; background: var(--accent); color: var(--accent-fg); }
+.more-btn__n[hidden] { display: none; }
+.more-btn__chev { transition: transform 200ms var(--ease-out); }
+.more-btn[aria-expanded='true'] .more-btn__chev { transform: rotate(180deg); }
+.more-btn { display: none; }
+.selects__more { display: contents; }
+.cmt-btn { order: 5; }
+@media (max-width: 720px) {
+  .library { margin-top: 56px; gap: 14px; }
+  .library .sec-head { margin-bottom: -6px; }
+  .toolbar { gap: 10px; }
+  .selects { width: 100%; gap: 8px; }
+  .selects > .select { flex: 1 1 120px; min-width: 0; }
+  #randomBtn .rand__t { display: none; }
+  #randomBtn { padding-inline: 12px; }
+  .selects > .select select { width: 100%; }
+  .more-btn { display: inline-flex; }
+  .selects__more { display: none; flex: 1 0 100%; order: 9; flex-wrap: wrap; gap: 8px; padding: 10px; border-radius: var(--radius-m, 16px); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+  .selects__more.is-open { display: flex; }
+  .selects__more .select { flex: 1 1 140px; min-width: 0; }
+  .selects__more .select select { width: 100%; }
+  .selects__more .cmt-btn { order: 0; flex: 1 0 100%; justify-content: flex-start; }
+  .chips { gap: 6px; }
+}

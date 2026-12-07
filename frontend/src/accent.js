@@ -9,16 +9,20 @@ const KEY = 'pk-accent';
 const CACHE = 'pk-accent-vars';
 const THEME_EVENT = 'pk-theme';
 
-// dark/light = cor principal em cada tema; hiDark/hiLight = cor de realce (textos pequenos, ícones, fim dos degradês).
+// Em ordem de espectro (vermelho → rosa); o "Padrão" é o azul do site. dark/light = cor principal em cada tema; hiDark/hiLight = cor de realce (textos pequenos, ícones, fim dos degradês).
 const PALETTES = [
-  { id: 'default', name: 'Padrão', dark: '#1f63e8', light: '#1456d8', hiDark: '#5ce1ff', hiLight: '#097095' },
-  { id: 'violet', name: 'Violeta', dark: '#7c5cff', light: '#5b3bd6', hiDark: '#b9a5ff', hiLight: '#5b3bd6' },
-  { id: 'pink', name: 'Rosa', dark: '#e8438a', light: '#c42370', hiDark: '#ff9cc7', hiLight: '#b81f63' },
   { id: 'red', name: 'Vermelho', dark: '#e5484d', light: '#c52f34', hiDark: '#ff9a9e', hiLight: '#b3262b' },
   { id: 'orange', name: 'Laranja', dark: '#f0762a', light: '#c85a12', hiDark: '#ffb98a', hiLight: '#a84a0c' },
   { id: 'amber', name: 'Âmbar', dark: '#f2b01e', light: '#a87100', hiDark: '#ffd978', hiLight: '#8a5d00' },
+  { id: 'lime', name: 'Lima', dark: '#8fd14f', light: '#4d8a0f', hiDark: '#c6f28f', hiLight: '#3f7409' },
   { id: 'green', name: 'Verde', dark: '#22b573', light: '#0f8a56', hiDark: '#7df0b8', hiLight: '#0d7a4b' },
   { id: 'teal', name: 'Turquesa', dark: '#14b8c4', light: '#0c8790', hiDark: '#7bf2f8', hiLight: '#09717a' },
+  { id: 'sky', name: 'Céu', dark: '#2fa8ff', light: '#0b6fc2', hiDark: '#8fd3ff', hiLight: '#075a9e' },
+  { id: 'default', name: 'Padrão', dark: '#1f63e8', light: '#1456d8', hiDark: '#5ce1ff', hiLight: '#097095' },
+  { id: 'indigo', name: 'Índigo', dark: '#5b6cff', light: '#3c4bd0', hiDark: '#a3acff', hiLight: '#3441c0' },
+  { id: 'violet', name: 'Violeta', dark: '#7c5cff', light: '#5b3bd6', hiDark: '#b9a5ff', hiLight: '#5b3bd6' },
+  { id: 'magenta', name: 'Magenta', dark: '#c24de0', light: '#9a2bb8', hiDark: '#e6a0f5', hiLight: '#8a24a6' },
+  { id: 'pink', name: 'Rosa', dark: '#e8438a', light: '#c42370', hiDark: '#ff9cc7', hiLight: '#b81f63' },
 ];
 
 const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -47,7 +51,7 @@ function varsFor(p, theme) {
       : `0 18px 40px rgba(0, 0, 0, 0.55), 0 0 28px ${rgba(accent, 0.3)}`,
   };
 }
-const ALL_VARS = Object.keys(varsFor(PALETTES[0], 'dark'));
+const ALL_VARS = Object.keys(varsFor(PALETTES.find((p) => p.id === 'default'), 'dark'));
 
 const root = document.documentElement;
 const themeOf = () => root.dataset.theme || 'dark';
@@ -83,7 +87,8 @@ export function initAccent(enabled) {
 
   const btn = wrap.querySelector('.accent__btn');
   const pop = wrap.querySelector('.accent__pop');
-  let current = PALETTES.find((p) => p.id === safeGet(KEY)) || PALETTES[0];
+  const DEFAULT = PALETTES.find((p) => p.id === 'default');
+  let current = PALETTES.find((p) => p.id === safeGet(KEY)) || DEFAULT;
 
   const swatches = PALETTES.map((p) =>
     h('button', {
@@ -148,7 +153,22 @@ export function initAccent(enabled) {
     wrap.classList.toggle('is-open', open);
     btn.setAttribute('aria-expanded', String(open));
     if (!open) pinned = false;
+    else { fit(); requestAnimationFrame(fit); setTimeout(fit, 320); } // o menu do celular ainda pode estar se movendo
   };
+  // Se o painel passar da borda de baixo (celular: o botão fica dentro do menu), sobe o suficiente para a barra de intensidade ficar à vista.
+  const fit = () => {
+    pop.style.top = '';
+    pop.style.maxHeight = '';
+    const margin = 12;
+    const r = pop.getBoundingClientRect(); // o painel pode estar posicionado em relação ao menu do celular, por isso mede ele mesmo
+    const over = r.bottom - (innerHeight - margin);
+    if (over <= 0) return;
+    const shift = Math.min(over, Math.max(0, r.top - margin));
+    pop.style.top = `calc(100% + 10px - ${shift}px)`;
+    pop.style.maxHeight = `${innerHeight - margin * 2}px`;
+    pop.style.overflowY = 'auto';
+  };
+  addEventListener('resize', () => { if (wrap.classList.contains('is-open')) fit(); });
   btn.addEventListener('click', () => { pinned = !wrap.classList.contains('is-open') || !pinned; setOpen(pinned); });
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
   wrap.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && fine.matches) { clearTimeout(hoverTimer); setOpen(true); } });

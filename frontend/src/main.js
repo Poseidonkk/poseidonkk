@@ -9,6 +9,7 @@ import { renderShelf } from './shelf.js';
 import { initScrollEffects, initFooterMark } from './scroll.js';
 import { renderSocials } from './socials.js';
 import { initAccent } from './accent.js';
+import { initComments, initMoreFilters } from './toolbar.js';
 import { initGlow } from './glow.js';
 import { initGlowTip } from './tip.js';
 import { renderNavigation, loadPages, orderPages } from './navigation.js';
@@ -108,6 +109,8 @@ async function start() {
   state.socials = settings.socials;
   setModalList(visibleGames);
   initAccent(featureOn('accentPicker'));
+  initComments();
+  initMoreFilters();
   initTopbar();
   // Clique numa etiqueta (na janela do jogo): filtra a biblioteca.
   window.addEventListener('pk-filter', (e) => applyFilter(e.detail || {}));

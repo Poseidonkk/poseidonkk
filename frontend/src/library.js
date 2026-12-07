@@ -147,7 +147,10 @@ export function buildCard(g, i = 0) {
       h('span', { class: 'card__name' }, g.name),
       h('span', { class: 'card__meta' }, meta || (wish ? 'Ainda não joguei' : STATUS_LABEL[g.status])),
       labels(g),
-      h('span', { class: 'card__extra' }, excerpt(g.comment || g.description, 140)),
+      // Na lista: o comentário (se existir) ou a descrição; com os comentários ocultos, só a descrição.
+      (g.comment || '').trim() && !wish
+        ? [h('span', { class: 'card__extra card__x-c' }, excerpt(g.comment, 140)), h('span', { class: 'card__extra card__x-d' }, excerpt(g.description, 140))]
+        : h('span', { class: 'card__extra' }, excerpt(g.comment || g.description, 140)),
       h('span', { class: 'card__tags' }, [wish ? 'Lista de desejos' : STATUS_LABEL[g.status], ...g.genres.slice(0, 2)].filter(Boolean).join(' · ')),
     ),
   );

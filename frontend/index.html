@@ -116,12 +116,22 @@
           <span class="count" id="resultCount" role="status" aria-live="polite" aria-atomic="true"></span>
         </div>
         <div class="selects">
-          <label class="select"><span class="sr">Gênero</span><select id="genre"></select></label>
-          <label class="select" hidden><span class="sr">Etiqueta</span><select id="tag"></select></label>
+          <div class="selects__more" id="moreFilters">
+            <label class="select"><span class="sr">Gênero</span><select id="genre"></select></label>
+            <label class="select" hidden><span class="sr">Etiqueta</span><select id="tag"></select></label>
+            <button type="button" class="rand cmt-btn" id="commentsBtn" aria-pressed="true" hidden title="Mostrar ou ocultar os trechos dos meus comentários nos cards. Ao abrir o jogo, o comentário continua aparecendo.">
+              <span class="mini-switch" aria-hidden="true"></span>
+              Comentários nos cards
+            </button>
+          </div>
           <label class="select"><span class="sr">Ordenar por</span><select id="sort"></select></label>
-          <button type="button" class="rand" id="randomBtn" title="Abrir um jogo qualquer da lista atual (tecla R)">
+          <button type="button" class="rand" id="randomBtn" aria-label="Aleatório" title="Abrir um jogo qualquer da lista atual (tecla R)">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5"/><circle cx="15.5" cy="8.5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="8.5" cy="15.5" r="1.5"/><circle cx="15.5" cy="15.5" r="1.5"/></svg>
-            Aleatório
+            <span class="rand__t">Aleatório</span>
+          </button>
+          <button type="button" class="rand more-btn" id="moreBtn" aria-expanded="false" aria-controls="moreFilters" hidden>
+            Mais filtros <span class="more-btn__n" id="moreCount" hidden></span>
+            <svg class="more-btn__chev" width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg>
           </button>
         </div>
       </div>
