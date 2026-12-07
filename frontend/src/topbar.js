@@ -1,6 +1,6 @@
 // Barra superior: menu da marca (páginas), menu "Seções" quando a barra não comporta os links, e os botões e a busca que recolhem.
 // Recolher é recurso do painel admin (featureOn) e só vale no computador (≥ 721 px): no celular a barra já é compacta (menu.js).
-import { featureOn } from './store.js';
+import { featureOn, state } from './store.js';
 
 const DESKTOP = matchMedia('(min-width: 721px)');
 const root = document.documentElement;
@@ -30,16 +30,36 @@ function initCollapse() {
   const wantSeg = featureOn('collapseControls');
   const wantSearch = featureOn('collapseSearch');
 
-  const segCtl = segs.map((s) => autoCollapse(s));
-  const searchCtl = search && autoCollapse(search, { holdOpen: () => document.activeElement === input || !!input.value.trim(), mouseDelay: 2500 });
+  const ms = (k, d) => Math.round((Number(state.collapseDelays?.[k]) || d) * 1000);
+  const segCtl = segs.map((s) => autoCollapse(s, { mouseDelay: ms('controls', 1.1), touchDelay: Math.max(ms('controls', 1.1) * 2, 3000) }));
+  const searchCtl = search && autoCollapse(search, { holdOpen: () => document.activeElement === input || !!input.value.trim(), mouseDelay: ms('search', 2.5), touchDelay: Math.max(ms('search', 2.5) * 2, 4500) });
   input?.addEventListener('input', () => { if (!input.value.trim() && document.activeElement !== input) searchCtl.later(); });
   input?.addEventListener('blur', () => searchCtl.later());
+
+  // A busca aberta nunca passa dos links ("Redes" etc.): a largura máxima acompanha o espaço livre, mesmo com os outros grupos abertos.
+  const fitSearch = () => {
+    if (!search?.classList.contains('is-collapsible')) return;
+    const stop = [document.querySelector('.nav'), document.getElementById('navMore'), document.querySelector('.brand')].find((e) => e && e.getClientRects().length);
+    const room = search.getBoundingClientRect().right - (stop?.getBoundingClientRect().right ?? 0) - 16;
+    search.style.setProperty('--search-max', `${Math.max(44, Math.floor(room))}px`);
+  };
+  let loop = 0;
+  const track = () => { // os grupos animam a largura por ~300 ms: acompanha quadro a quadro
+    cancelAnimationFrame(loop);
+    const end = performance.now() + 520;
+    const tick = () => { fitSearch(); if (performance.now() < end) loop = requestAnimationFrame(tick); };
+    tick();
+  };
+  document.querySelector('.tools')?.addEventListener('transitionrun', (e) => { if (e.target.closest('.seg')) track(); });
+  new MutationObserver(track).observe(document.querySelector('.tools') || document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
+  addEventListener('resize', track);
 
   const sync = () => {
     const on = DESKTOP.matches;
     segs.forEach((s, i) => { s.classList.toggle('is-collapsible', on && wantSeg); if (!(on && wantSeg)) segCtl[i].reset(); });
     search?.classList.toggle('is-collapsible', on && wantSearch);
     if (!(on && wantSearch)) searchCtl?.reset();
+    track();
   };
   DESKTOP.addEventListener('change', sync);
   sync();

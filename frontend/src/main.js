@@ -102,6 +102,7 @@ async function start() {
   state.games = library;
   state.wishlistUrl = settings.wishlistUrl;
   state.features = settings.features;
+  state.collapseDelays = settings.collapseDelays;
   setOptimizeImages(featureOn('fastImages'));
   state.socials = settings.socials;
   setModalList(visibleGames);

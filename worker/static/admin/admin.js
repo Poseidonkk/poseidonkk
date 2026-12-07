@@ -582,8 +582,8 @@ const FEATURE_GROUPS = [
   { title: 'Topo do site', text: 'Cabeçalho e controles do visitante.', items: [
     ['themeFade', 'Transição ao trocar de tema', 'Faz um fade suave quando o visitante troca entre escuro, AMOLED e claro. Desligue para a troca ser instantânea (o mais leve possível). Navegadores sem suporte sempre trocam na hora.'],
     ['bgGlow', 'Fundo com as cores do destaque', 'O fundo da página vira um degradê com as cores do jogo em destaque e muda junto com o rodízio. O visitante ganha um botão no grupo "Tema" para ligar ou desligar (fica salvo no navegador dele) e, na primeira visita, uma dica mostra onde ele está. Desligado aqui, o fundo e o botão somem do site.'],
-    ['collapseControls', 'Botões recolhidos (layout e tema)', 'Os grupos de botões de layout dos cards e de tema mostram só a opção escolhida. Ao passar o mouse sobre eles, abrem as outras opções; alguns segundos depois de o mouse sair, recolhem de novo. Só no computador.'],
-    ['collapseSearch', 'Busca recolhida', 'A busca fica recolhida (só a lupa). Ao passar o mouse, abre; se o visitante clicar para escrever, continua aberta; se não, recolhe alguns segundos depois de o mouse sair. Só no computador.'],
+    ['collapseControls', 'Botões recolhidos (layout e tema)', 'Os grupos de botões de layout dos cards e de tema mostram só a opção escolhida. Ao passar o mouse sobre eles, abrem as outras opções; alguns segundos depois de o mouse sair, recolhem de novo. Só no computador.', 'controls'],
+    ['collapseSearch', 'Busca recolhida', 'A busca fica recolhida (só a lupa). Ao passar o mouse, abre; se o visitante clicar para escrever, continua aberta; se não, recolhe alguns segundos depois de o mouse sair. Só no computador.', 'search'],
     ['accentPicker', 'Seletor de cor de destaque', 'Mostra o botão para o visitante escolher a cor de destaque (fica salvo só no navegador dele).'],
   ] },
   { title: 'Biblioteca e cards', text: 'A grade de jogos com nota.', items: [
@@ -691,11 +691,12 @@ async function renderPagesTab(body) {
 async function renderFeaturesTab(body) {
   await loadSettings();
   const draft = { ...state.settings.features };
+  const delays = { controls: 1.1, search: 2.5, ...(state.settings.collapseDelays || {}) };
   const wish = { url: state.settings.wishlistUrl ?? '' };
   const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
     save.disabled = true;
     try {
-      await saveSettings({ features: draft, wishlistUrl: wish.url });
+      await saveSettings({ features: draft, wishlistUrl: wish.url, collapseDelays: { controls: Number(delays.controls), search: Number(delays.search) } });
       toast('Recursos salvos. Aparecem no site em até 1 minuto.');
     } catch (err) {
       toast(err.message, true);
@@ -759,9 +760,13 @@ async function renderFeaturesTab(body) {
   const wishInput = h('input', { class: 'input', type: 'url', inputmode: 'url', placeholder: 'https://store.steampowered.com/wishlist/id/seu-perfil/', value: wish.url, oninput: (e) => { wish.url = e.target.value.trim(); } });
 
   const group = (g) => {
-    const rows = g.items.map(([key, title, text]) => {
+    const rows = g.items.map(([key, title, text, delayKey]) => {
       const input = h('input', { type: 'checkbox', checked: draft[key] !== false, onchange: (e) => { draft[key] = e.target.checked; if (g.master) syncMaster(); } });
-      return { key, node: h('label', { class: `switch${g.master && key !== g.master ? ' switch--sub' : ''}` }, input, h('span', { class: 'switch__ui', 'aria-hidden': 'true' }), h('span', { class: 'switch__txt' }, h('b', null, title), h('span', null, text))) };
+      const sw = h('label', { class: `switch${g.master && key !== g.master ? ' switch--sub' : ''}` }, input, h('span', { class: 'switch__ui', 'aria-hidden': 'true' }), h('span', { class: 'switch__txt' }, h('b', null, title), h('span', null, text)));
+      if (!delayKey) return { key, node: sw };
+      // Tempo que fica aberto depois que o mouse sai (segundos).
+      const num = h('input', { class: 'input input--num', type: 'number', min: '0.2', max: '30', step: '0.1', inputmode: 'decimal', 'aria-label': `Tempo aberto: ${title}`, value: String(delays[delayKey]), oninput: (e) => { delays[delayKey] = e.target.value; } });
+      return { key, node: h('div', { class: 'switchrow' }, sw, h('label', { class: 'delay' }, h('span', null, 'Fica aberto depois que o mouse sai:'), num, h('span', null, 'segundos'))) };
     });
     const syncMaster = () => rows.forEach((r) => r.node.classList.toggle('is-off', draft[g.master] === false && r.key !== g.master));
     if (g.master) syncMaster();

@@ -12,6 +12,7 @@ export const state = {
   year: '', // ano de conclusão (vem das estatísticas)
   decade: '', // década de lançamento
   band: '', // faixa de nota
+  collapseDelays: { controls: 1.1, search: 2.5 }, // segundos (vem do admin)
   features: {}, // recurso ausente = ligado (veja featureOn)
   socials: [],
   wishlist: [], // jogos com status 'wishlist': ficam fora da biblioteca, das estatísticas e dos destaques

@@ -44,13 +44,14 @@ export const API_URL = apiUrl;
 // Configurações do painel admin (redes sociais e funções ligadas/desligadas).
 // Se falhar, o site segue com os padrões: tudo ligado e nenhuma rede social.
 export async function loadSettings() {
-  const fallback = { features: {}, socials: [], wishlistUrl: '', pageOrder: [] };
+  const fallback = { features: {}, socials: [], wishlistUrl: '', pageOrder: [], collapseDelays: { controls: 1.1, search: 2.5 } };
   if (!apiUrl) return fallback;
   try {
     const s = await getJson(`${apiUrl}/api/settings`, 4000);
     return {
       features: { ...fallback.features, ...(s && typeof s.features === 'object' ? s.features : {}) },
       socials: Array.isArray(s?.socials) ? s.socials : [],
+      collapseDelays: Object.fromEntries(['controls', 'search'].map((k) => [k, Number.isFinite(s?.collapseDelays?.[k]) && s.collapseDelays[k] >= 0.2 && s.collapseDelays[k] <= 30 ? s.collapseDelays[k] : fallback.collapseDelays[k]])),
       pageOrder: Array.isArray(s?.pageOrder) ? s.pageOrder.filter((x) => typeof x === 'string') : [],
       wishlistUrl: typeof s?.wishlistUrl === 'string' && /^https:\/\//.test(s.wishlistUrl) ? s.wishlistUrl : '',
     };

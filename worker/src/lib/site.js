@@ -19,6 +19,7 @@ export const FEATURE_KEYS = [
 export const DEFAULT_SETTINGS = {
   socials: [],
   features: Object.fromEntries(FEATURE_KEYS.map((k) => [k, true])),
+  collapseDelays: { controls: 1.1, search: 2.5 }, // segundos que os botões/busca recolhidos ficam abertos depois que o mouse sai
   pageOrder: [], // ordem das páginas secundárias no menu da marca (a página inicial é sempre a primeira)
   wishlistUrl: 'https://store.steampowered.com/wishlist/id/tonirj/',
 };
@@ -80,6 +81,17 @@ export function validateSettings(b) {
       else wishlistUrl = u;
     }
   }
+  // Tempos (em segundos) dos botões e da busca recolhidos.
+  const collapseDelays = { ...DEFAULT_SETTINGS.collapseDelays };
+  if (b.collapseDelays != null) {
+    if (typeof b.collapseDelays !== 'object' || Array.isArray(b.collapseDelays)) errors.push('Tempos em formato inválido.');
+    else for (const k of Object.keys(collapseDelays)) {
+      if (!(k in b.collapseDelays)) continue;
+      const n = Number(b.collapseDelays[k]);
+      if (!Number.isFinite(n) || n < 0.2 || n > 30) errors.push('Tempo de recolher: use um valor entre 0,2 e 30 segundos.');
+      else collapseDelays[k] = Math.round(n * 10) / 10;
+    }
+  }
   // Ordem das páginas: só os nomes (ids), sem repetir.
   let pageOrder = [];
   if (b.pageOrder != null) {
@@ -92,19 +104,20 @@ export function validateSettings(b) {
       }
     }
   }
-  return { errors, value: { socials, features, wishlistUrl, pageOrder } };
+  return { errors, value: { socials, features, wishlistUrl, pageOrder, collapseDelays } };
 }
 
 export async function getSettings(db) {
   await ensureSchema(db);
   const { results } = await db.prepare('SELECT key, value FROM settings').all();
-  const out = { socials: [...DEFAULT_SETTINGS.socials], features: { ...DEFAULT_SETTINGS.features }, wishlistUrl: DEFAULT_SETTINGS.wishlistUrl, pageOrder: [] };
+  const out = { socials: [...DEFAULT_SETTINGS.socials], features: { ...DEFAULT_SETTINGS.features }, wishlistUrl: DEFAULT_SETTINGS.wishlistUrl, pageOrder: [], collapseDelays: { ...DEFAULT_SETTINGS.collapseDelays } };
   for (const row of results) {
     try {
       const v = JSON.parse(row.value);
       if (row.key === 'socials' && Array.isArray(v)) out.socials = v;
       if (row.key === 'features' && v && typeof v === 'object') out.features = { ...out.features, ...v };
       if (row.key === 'wishlistUrl' && typeof v === 'string') out.wishlistUrl = v;
+      if (row.key === 'collapseDelays' && v && typeof v === 'object') out.collapseDelays = { ...out.collapseDelays, ...v };
       if (row.key === 'pageOrder' && Array.isArray(v)) out.pageOrder = v.filter((x) => typeof x === 'string');
     } catch { /* valor corrompido: usa o padrão */ }
   }
@@ -115,7 +128,7 @@ export async function saveSettings(db, value) {
   await ensureSchema(db);
   const up = (key, v) =>
     db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, JSON.stringify(v));
-  await db.batch([up('socials', value.socials), up('features', value.features), up('wishlistUrl', value.wishlistUrl), up('pageOrder', value.pageOrder ?? [])]);
+  await db.batch([up('socials', value.socials), up('features', value.features), up('wishlistUrl', value.wishlistUrl), up('pageOrder', value.pageOrder ?? []), up('collapseDelays', value.collapseDelays ?? DEFAULT_SETTINGS.collapseDelays)]);
 }
 
 // ---------- visitas ----------

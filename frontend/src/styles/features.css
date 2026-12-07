@@ -244,16 +244,18 @@ html:has(dialog.modal[open]) .totop { opacity: 0; pointer-events: none; }
 @media (max-width: 520px) { .games[data-layout='covers'] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } }
 .games[data-layout='covers'] .card__body, .games[data-layout='covers'] .card__peek { display: none; }
 .games[data-layout='covers'] .card__media { border-radius: 14px; }
-.games[data-layout='covers'] .ring { width: 34px; height: 34px; right: 6px; bottom: 6px; }
+.games[data-layout='covers'] .ring { width: 34px; height: 34px; left: 6px; top: 6px; right: auto; bottom: auto; }
 .games[data-layout='covers'] .ring b { font-size: 0.6875rem; }
 .games[data-layout='covers'] .badge { transform: scale(0.85); transform-origin: top left; }
+/* Nota no canto superior esquerdo (acima do nome); o selo 100% fica ao lado dela. */
+.games[data-layout='covers'] .badge--full { left: 44px; top: 11px; }
 .games[data-layout='covers'] .badge--fav { transform-origin: top right; }
 .card__tip { display: none; }
 .games[data-layout='covers'] .card__tip {
   display: block; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 28px 10px 8px; font-size: 0.75rem; font-weight: 600; line-height: 1.25;
-  color: var(--on-media); background: linear-gradient(to top, rgba(7, 11, 20, 0.92), transparent); opacity: 0; transform: translateY(6px);
+  color: var(--on-media); background: linear-gradient(to top, rgba(7, 11, 20, 0.94) 60%, transparent); opacity: 0; transform: translateY(6px);
   transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); pointer-events: none;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-right: 48px;
+  overflow-wrap: anywhere; hyphens: auto; /* o nome aparece inteiro, de qualquer tamanho */
 }
 .games[data-layout='covers'] .card:hover .card__tip, .games[data-layout='covers'] .card:focus-visible .card__tip { opacity: 1; transform: none; }
 @media (hover: none) { .games[data-layout='covers'] .card__tip { opacity: 1; transform: none; font-size: 0.6875rem; } }
@@ -472,7 +474,7 @@ html.has-glow .page-glow { opacity: 1; }
     border-radius: var(--radius-pill); color: var(--muted); background: linear-gradient(var(--surface), var(--surface)), var(--bg); box-shadow: 0 0 0 1px var(--line);
     transition: width 340ms var(--ease-out), box-shadow var(--dur-hover) var(--ease-out), color var(--dur-hover);
   }
-  .search.is-collapsible.is-open .search__box { width: clamp(190px, 26vw, 330px); cursor: text; color: var(--text); }
+  .search.is-collapsible.is-open .search__box { width: min(clamp(190px, 26vw, 330px), var(--search-max, 330px)); cursor: text; color: var(--text); }
   .search.is-collapsible:focus-within .search__box { box-shadow: 0 0 0 2px var(--accent), 0 0 24px var(--accent-glow); color: var(--text); }
   .search.is-collapsible svg { flex: none; }
   .search.is-collapsible input, .search.is-collapsible kbd { transition: opacity 220ms var(--ease-out) 60ms; }

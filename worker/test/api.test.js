@@ -618,3 +618,13 @@ test('admin/páginas lê o pages.json do site e ignora o que é inválido', asyn
     assert.ok(r2.problem);
   } finally { globalThis.fetch = real; delete env.SITE_URL; }
 });
+
+test('tempos de recolher: valores entre 0,2 e 30 segundos', async () => {
+  let res = await call('/api/admin/settings', { method: 'PUT', body: { collapseDelays: { controls: 0.6, search: 4 } }, auth: true });
+  assert.equal(res.status, 200);
+  assert.deepEqual((await (await call('/api/settings')).json()).collapseDelays, { controls: 0.6, search: 4 });
+  for (const bad of [{ controls: 0 }, { search: 99 }, { controls: 'abc' }]) {
+    res = await call('/api/admin/settings', { method: 'PUT', body: { collapseDelays: bad }, auth: true });
+    assert.equal(res.status, 400, JSON.stringify(bad));
+  }
+});
