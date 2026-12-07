@@ -97,9 +97,9 @@ export function setGlowLevel(pct) {
 // Com "reduzir movimento" (sistema ou botão do rodapé) o fundo fica parado; em telas de toque o modo cursor vira pulsação.
 export const GLOW_MOTION = {
   default: 'pulse',   // modo inicial de quem nunca escolheu
-  amplitude: 34,      // deslocamento máximo da região A, em px (a região B anda 70% disso, no sentido oposto)
-  stiffness: 0.014,   // "mola": maior = segue o cursor mais rápido
-  damping: 0.88,      // atrito por quadro: menor = para mais depressa; maior = desliza mais
+  amplitude: 85,      // deslocamento máximo da região A, em px (a região B anda 70% disso, no sentido oposto); acima de ~100 pode aparecer borda
+  stiffness: 0.03,    // "mola": maior = segue o cursor mais rápido
+  damping: 0.86,      // atrito por quadro: menor = para mais depressa; maior = desliza mais
 };
 const MOTION_KEY = 'pk-glow-motion';
 const MODES = ['still', 'cursor', 'pulse'];

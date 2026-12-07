@@ -435,9 +435,9 @@ html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-mo
   transition: opacity 700ms var(--ease-out), --glow-a 1000ms ease, --glow-b 1000ms ease;
   --ga: 34%; --gb: 28%; --gc: 9%;
   /* ---- Ajustes da animação do fundo (variação "Pulsação"; a do cursor fica em glow.js, objeto GLOW_MOTION) ---- */
-  --pulse-period: 18s;  /* duração de um ciclo completo de respiração */
-  --pulse-scale: 1.1;   /* quanto cada região cresce no pico (1 = não cresce) */
-  --pulse-dim: 0.66;    /* opacidade no ponto mais fraco (1 = não varia); nunca chega a apagar */
+  --pulse-period: 9s;   /* duração de um ciclo completo de respiração (menor = mais rápido) */
+  --pulse-scale: 1.22;  /* quanto cada região cresce no pico (1 = não cresce) */
+  --pulse-dim: 0.5;     /* opacidade no ponto mais fraco (1 = não varia); nunca chega a apagar */
 }
 /* Duas camadas independentes, uma por região de cor, maiores que a tela (inset negativo) para poderem se mexer sem mostrar borda. */
 .page-glow > i { position: absolute; inset: -12%; display: block; will-change: transform, opacity; }
