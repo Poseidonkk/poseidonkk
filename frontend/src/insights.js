@@ -1,6 +1,6 @@
 // Faixa de resumo e painéis de estatísticas. Tudo calculado no navegador a partir dos jogos.
 
-import { h, fmtRating, fmtHours, STATUS_LABEL } from './util.js';
+import { h, fmtRating, fmtAvg, fmtHours, STATUS_LABEL } from './util.js';
 import { featureOn } from './store.js';
 import { BANDS, BAND_ORDER, bandOf, decadeOf } from './filters.js';
 
@@ -20,7 +20,7 @@ export function renderStrip(root, games) {
     ...shown.map(([v, dec, l]) =>
       h('div', { class: 'strip__item' },
         // data-count: o número sobe de 0 até o valor quando a faixa aparece na tela (ver scroll.js).
-        h('span', { class: 'strip__value', dataset: v == null ? {} : { count: String(v), dec: String(dec) } }, v == null ? '—' : dec ? fmtRating(v) : String(v)),
+        h('span', { class: 'strip__value', dataset: v == null ? {} : { count: String(v), dec: String(dec) } }, v == null ? '—' : dec ? fmtAvg(v) : String(v)),
         h('span', { class: 'strip__label' }, l)),
     ),
   );

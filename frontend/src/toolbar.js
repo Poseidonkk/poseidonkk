@@ -15,6 +15,7 @@ export function initComments() {
   const paint = () => {
     root.dataset.comments = allowed && show ? 'show' : 'hide';
     btn?.setAttribute('aria-pressed', String(show));
+    btn?.setAttribute('data-tip', show ? 'Remove os comentários dos cards. Na janela do jogo eles continuam.' : 'Mostra de novo os comentários nos cards.');
   };
   paint();
   if (!btn) return;

@@ -3,7 +3,7 @@
 
 import { h, icon } from './util.js';
 import { state } from './store.js';
-import { glowAvailable, getGlowLevel, setGlowLevel, glowOn } from './glow.js';
+import { glowAvailable, getGlowLevel, setGlowLevel, glowOn, getGlowMotion, setGlowMotion, glowMotionModes, glowMotionLocked } from './glow.js';
 
 const KEY = 'pk-accent';
 const CACHE = 'pk-accent-vars';
@@ -102,9 +102,18 @@ export function initAccent(enabled) {
   const showLevel = glowAvailable() && !!document.getElementById('hero');
   const range = h('input', { type: 'range', class: 'accent__range', min: '0', max: '100', step: '1', 'aria-label': 'Intensidade do fundo em degradê' });
   const pct = h('output', { class: 'accent__pct' });
+  // Movimento do fundo: parado, acompanhando o cursor (só com mouse) ou pulsando. Com "reduzir movimento" fica parado e o controle some.
+  const MODE_LABEL = { still: 'Parado', cursor: 'Cursor', pulse: 'Pulsação' };
+  const motionBtns = glowMotionModes().map((m) => h('button', { type: 'button', dataset: { mode: m }, 'aria-pressed': 'false', onclick: () => { setGlowMotion(m); paintMotion(); } }, MODE_LABEL[m]));
+  const motion = showLevel && !glowMotionLocked() && h('div', { class: 'accent__motion' },
+    h('p', { class: 'accent__title' }, 'Movimento do fundo'),
+    h('div', { class: 'mseg', role: 'group', 'aria-label': 'Movimento do fundo' }, motionBtns));
+  const paintMotion = () => { const cur = getGlowMotion(); motionBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === cur))); };
   const level = showLevel && h('div', { class: 'accent__level' },
     h('p', { class: 'accent__title' }, 'Intensidade do fundo'),
-    h('div', { class: 'accent__rangeRow' }, range, pct));
+    h('div', { class: 'accent__rangeRow' }, range, pct),
+    motion || null);
+  if (motion) paintMotion();
   const paintLevel = () => {
     const v = Number(range.value);
     range.style.setProperty('--pct', `${v}%`);

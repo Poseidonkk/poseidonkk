@@ -52,8 +52,10 @@ export const STATUS_LABEL = {
   wishlist: 'Lista de desejos',
 };
 
-// Nota 0 aparece como "0"; as demais com uma casa (9,5 · 10,0).
-export const fmtRating = (n) => (Number(n) === 0 ? '0' : Number(n).toFixed(1).replace('.', ','));
+// Notas inteiras não levam vírgula (0, 8, 10); as quebradas levam uma casa (8,5).
+export const fmtRating = (n) => { const v = Number(n); return Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', ','); };
+// Médias e totais de estatística mantêm sempre uma casa (7,0).
+export const fmtAvg = (n) => Number(n).toFixed(1).replace('.', ',');
 export const fmtHours = (n) => `${String(Math.round(n * 10) / 10).replace('.', ',')} h`;
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });

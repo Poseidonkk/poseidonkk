@@ -95,7 +95,7 @@ function flip(before) {
 function ring(rating, i = 0) {
   const t = document.createElement('template');
   const pct = Math.max(0, Math.min(100, rating * 10));
-  t.innerHTML = `<span class="ring" style="--i:${i}" role="img" aria-label="Nota ${fmtRating(rating)} de 10"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="ring__track" cx="20" cy="20" r="16"/>${pct > 0 ? `<circle class="ring__arc" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 20 20)"/>` : ''}</svg><b>${fmtRating(rating)}</b></span>`;
+  t.innerHTML = `<span class="ring${rating >= 10 ? ' ring--ten' : ''}" style="--i:${i}" role="img" aria-label="Nota ${fmtRating(rating)} de 10"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="ring__track" cx="20" cy="20" r="16"/>${pct > 0 ? `<circle class="ring__arc" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 20 20)"/>` : ''}</svg><b>${fmtRating(rating)}</b></span>`;
   return t.content.firstChild;
 }
 
@@ -267,6 +267,7 @@ function emptyArt(kind) {
   return t.content.firstChild;
 }
 
+let enterTimer = 0;
 export function renderLibrary({ animate = false } = {}) {
   const list = visibleGames();
   const cat = CATEGORIES.find((c) => c.id === state.cat) || CATEGORIES[0];
@@ -295,6 +296,9 @@ export function renderLibrary({ animate = false } = {}) {
   if (canFlip) for (const el of els.games.children) before.set(el, el.getBoundingClientRect());
   els.games.replaceChildren(...list.map((g) => cards.get(g.id)));
   els.games.classList.toggle('is-entering', animate);
+  // O brilho de entrada dos anéis só vale na primeira exibição; depois a classe sai para o brilho do mouse funcionar sempre.
+  clearTimeout(enterTimer);
+  if (animate) enterTimer = setTimeout(() => els.games.classList.remove('is-entering'), 2800);
   if (canFlip && list.length <= 150) flip(before);
   lastLayout = state.layout;
 

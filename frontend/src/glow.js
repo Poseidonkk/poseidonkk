@@ -2,7 +2,7 @@
 // As cores vêm de uma miniatura da própria imagem do jogo; se não der para ler (rede, CORS), usa a cor gerada do jogo.
 // O visitante liga/desliga pelo botão do grupo "Tema"; o painel admin pode remover o recurso (aí o botão some).
 import { featureOn, state } from './store.js';
-import { hue, resized } from './util.js';
+import { hue, resized, reduceMotion } from './util.js';
 
 const KEY = 'pk-glow';
 const root = document.documentElement;
@@ -89,6 +89,72 @@ export function setGlowLevel(pct) {
   safeSet(LEVEL, String(pct));
   applyLevel(pct);
 }
+// ---------- Movimento do fundo ----------
+// Três modos, escolhidos pelo visitante no painel do seletor de cor (e guardados no navegador):
+//   'pulse'  – as duas regiões respiram em fases opostas (CSS puro; ajustes em features.css, variáveis --pulse-*);
+//   'cursor' – o degradê acompanha o mouse com um deslocamento pequeno e amortecido (só com mouse; ajustes logo abaixo);
+//   'still'  – fundo parado.
+// Com "reduzir movimento" (sistema ou botão do rodapé) o fundo fica parado; em telas de toque o modo cursor vira pulsação.
+export const GLOW_MOTION = {
+  default: 'pulse',   // modo inicial de quem nunca escolheu
+  amplitude: 34,      // deslocamento máximo da região A, em px (a região B anda 70% disso, no sentido oposto)
+  stiffness: 0.014,   // "mola": maior = segue o cursor mais rápido
+  damping: 0.88,      // atrito por quadro: menor = para mais depressa; maior = desliza mais
+};
+const MOTION_KEY = 'pk-glow-motion';
+const MODES = ['still', 'cursor', 'pulse'];
+const coarse = () => matchMedia('(hover: none), (pointer: coarse)').matches;
+export const glowMotionModes = () => (coarse() ? ['still', 'pulse'] : MODES);
+export const glowMotionLocked = () => reduceMotion();
+export function getGlowMotion() {
+  const v = safeGet(MOTION_KEY);
+  const m = MODES.includes(v) ? v : GLOW_MOTION.default;
+  return m === 'cursor' && coarse() ? 'pulse' : m;
+}
+let kids = null, raf = 0, tx = 0, ty = 0, px = 0, py = 0, vx = 0, vy = 0, last = 0;
+function frame(now) {
+  raf = 0;
+  if (!kids || !root.classList.contains('has-glow') || document.hidden) return;
+  const dt = Math.min(2, (now - last) / 16.7 || 1);
+  last = now;
+  vx = (vx + (tx - px) * GLOW_MOTION.stiffness * dt) * GLOW_MOTION.damping ** dt;
+  vy = (vy + (ty - py) * GLOW_MOTION.stiffness * dt) * GLOW_MOTION.damping ** dt;
+  px += vx * dt; py += vy * dt;
+  const A = GLOW_MOTION.amplitude;
+  kids[0].style.transform = `translate3d(${(px * A).toFixed(2)}px, ${(py * A).toFixed(2)}px, 0)`;
+  kids[1].style.transform = `translate3d(${(-px * A * 0.7).toFixed(2)}px, ${(-py * A * 0.7).toFixed(2)}px, 0)`;
+  const settled = Math.abs(tx - px) < 0.0008 && Math.abs(ty - py) < 0.0008 && Math.abs(vx) < 0.0008 && Math.abs(vy) < 0.0008;
+  if (!settled) raf = requestAnimationFrame(frame); // parado = sem custo
+}
+const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+const onMove = (e) => {
+  if (e.pointerType && e.pointerType !== 'mouse') return;
+  tx = (e.clientX / innerWidth - 0.5) * 2;
+  ty = (e.clientY / innerHeight - 0.5) * 2;
+  kick();
+};
+const onLeave = () => { tx = 0; ty = 0; kick(); };
+function applyMotion() {
+  if (!layer) return;
+  const mode = reduceMotion() ? 'still' : getGlowMotion();
+  root.dataset.glowMotion = mode;
+  removeEventListener('pointermove', onMove);
+  document.removeEventListener('mouseleave', onLeave);
+  cancelAnimationFrame(raf); raf = 0;
+  tx = ty = px = py = vx = vy = 0;
+  kids?.forEach((k) => { k.style.transform = ''; });
+  if (mode === 'cursor') {
+    addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('mouseleave', onLeave);
+  }
+}
+export function setGlowMotion(mode) {
+  if (!MODES.includes(mode)) return;
+  safeSet(MOTION_KEY, mode);
+  applyMotion();
+  window.dispatchEvent(new Event('pk-glow-motion'));
+}
+
 export const glowOn = () => safeGet(KEY) !== 'off';
 const wanted = () => featureOn('bgGlow') && safeGet(KEY) !== 'off';
 let layer = null, current = null, token = 0;
@@ -106,6 +172,14 @@ async function paint(g) {
 
 export function initGlow() {
   layer = document.getElementById('pageGlow');
+  if (layer && !layer.children.length) { // duas camadas independentes (uma por região de cor), criadas aqui para valer em qualquer página
+    kids = [document.createElement('i'), document.createElement('i')];
+    kids[0].className = 'page-glow__a'; kids[1].className = 'page-glow__b';
+    layer.append(...kids);
+  }
+  applyMotion();
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', applyMotion);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && root.dataset.glowMotion === 'cursor') kick(); });
   const btn = document.getElementById('glowBtn');
   if (!layer) return;
   applyLevel(getGlowLevel());

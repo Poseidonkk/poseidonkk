@@ -25,22 +25,32 @@
 .card__media {
   position: relative; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; isolation: isolate;
   box-shadow: 0 0 0 1px var(--line), var(--shadow-card);
-  transition: transform var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
+  transition: transform 360ms var(--ease-out), box-shadow var(--dur-hover) var(--ease-out); /* soltar o card é mais lento que pressionar: volta suave, sem "tremer" */
 }
 .card__media .art, .card__media img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .card__media img { object-fit: cover; transition: transform 200ms var(--ease-out); }
 /* Degradê na base da capa: a nota fica legível sobre qualquer arte. */
 .card__scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(4, 8, 16, 0.62) 0%, rgba(4, 8, 16, 0) 38%); pointer-events: none; }
 /* Brilho que acompanha o mouse (posição vem de library.js). */
-.card__spot { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.22), transparent 65%); transition: opacity 220ms var(--ease-out); }
+.card__spot { position: absolute; inset: 0; border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity 220ms var(--ease-out);
+  /* Vidro: luz que segue o mouse + reflexo diagonal + leve clareada do que está atrás. */
+  background:
+    radial-gradient(210px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.40), rgba(255, 255, 255, 0.12) 46%, transparent 72%),
+    linear-gradient(115deg, rgba(255, 255, 255, 0.16), transparent 36%, rgba(255, 255, 255, 0.06) 72%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  -webkit-backdrop-filter: brightness(1.1) saturate(1.2); backdrop-filter: brightness(1.1) saturate(1.2); }
+/* Borda de vidro na cor de destaque do visitante: acende mais perto do cursor. */
+.card__spot::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: radial-gradient(230px circle at var(--mx, 50%) var(--my, 0%), var(--highlight), color-mix(in srgb, var(--accent) 60%, transparent) 46%, color-mix(in srgb, var(--accent) 26%, transparent) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .img-header { display: none; }
 @media (hover: hover) and (pointer: fine) {
-  .card:hover .card__media { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-lift); }
+  .card:hover .card__media { transition-duration: 240ms, var(--dur-hover); transform: translateY(-3px); box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-lift); }
   .card:hover .card__media img { transform: scale(1.045); }
   .card:hover .card__spot { opacity: 1; }
 }
 /* Toque: o card afunda um pouco ao ser pressionado (vale também no mouse, durante o clique). */
-.card:active .card__media { transform: scale(0.97); transition-duration: var(--dur-press); }
+.card:active .card__media { transform: scale(0.97); transition-duration: 160ms, var(--dur-hover); }
 
 .badge {
   position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: 6px; min-height: 1.75rem; padding: 0 10px;

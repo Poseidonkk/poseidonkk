@@ -18,6 +18,16 @@
 }
 .games.is-entering .ring__arc { animation: ring-fill 760ms var(--ease-out) calc(min(var(--i, 0), 7) * 40ms + 260ms) backwards; }
 .games.is-entering .ring::after { animation: ring-sheen 1100ms ease-in-out calc(min(var(--i, 0), 7) * 40ms + 900ms) 1; }
+/* Nota 10: arco e halo dourados, com pulsação lenta. */
+.ring--ten { animation: ring-gold 2.8s ease-in-out infinite; }
+.ring--ten .ring__arc { stroke: url(#pkGold); }
+.ring--ten b { color: #ffe7ab; }
+@keyframes ring-gold {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 207, 96, 0.5), 0 0 8px 1px rgba(255, 186, 52, 0.32), 0 4px 14px rgba(0, 0, 0, 0.35); }
+  50% { box-shadow: 0 0 0 1px rgba(255, 220, 130, 0.95), 0 0 20px 5px rgba(255, 186, 52, 0.58), 0 4px 14px rgba(0, 0, 0, 0.35); }
+}
+@media (prefers-reduced-motion: reduce) { .ring--ten { animation: none; box-shadow: 0 0 0 1px rgba(255, 220, 130, 0.85), 0 0 14px 2px rgba(255, 186, 52, 0.45); } }
+html[data-motion='reduce'] .ring--ten { animation: none; box-shadow: 0 0 0 1px rgba(255, 220, 130, 0.85), 0 0 14px 2px rgba(255, 186, 52, 0.45); }
 @keyframes ring-fill { from { stroke-dasharray: 0 100; } }
 @keyframes ring-sheen { 0% { opacity: 1; transform: translateX(-110%); } 100% { opacity: 1; transform: translateX(110%); } }
 .games[data-layout='list'] .ring { width: 40px; height: 40px; }
@@ -152,6 +162,14 @@
 .accent__level { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); transition: opacity 200ms var(--ease-out); }
 .accent__level .accent__title { margin-bottom: 8px; }
 .accent__level.is-off { opacity: 0.5; }
+.accent__motion { margin-top: 12px; }
+.accent__motion .accent__title { margin-bottom: 8px; }
+.mseg { display: flex; gap: 4px; padding: 3px; border-radius: var(--radius-pill); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+.mseg button { flex: 1; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font: 500 0.75rem var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.mseg button:active { transform: scale(0.96); }
+.mseg button[aria-pressed='true'] { background: var(--accent); color: var(--accent-fg); }
+.mseg button:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .mseg button[aria-pressed='false']:hover { color: var(--text); background: var(--surface-2); } }
 .accent__rangeRow { display: flex; align-items: center; gap: 12px; }
 .accent__pct { min-width: 2.75rem; text-align: right; font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
 /* Barra: trilho fino que enche na cor de destaque, botão redondo com brilho (mesmo desenho dos botões do site). */
@@ -172,6 +190,8 @@
   .accent__name { margin-top: 10px; }
   .accent__level { margin-top: 10px; padding-top: 8px; }
   .accent__level .accent__title { margin-bottom: 2px; }
+  .accent__motion { margin-top: 8px; }
+  .accent__motion .accent__title { margin-bottom: 4px; }
 }
 @media (max-height: 520px) { .accent__pop { padding: 10px 12px; } .accent__name { display: none; } }
 
@@ -411,14 +431,34 @@ html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-mo
 @property --glow-a { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --glow-b { syntax: '<color>'; inherits: true; initial-value: transparent; }
 .page-glow {
-  position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
+  position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; overflow: hidden;
   transition: opacity 700ms var(--ease-out), --glow-a 1000ms ease, --glow-b 1000ms ease;
   --ga: 34%; --gb: 28%; --gc: 9%;
-  background:
-    radial-gradient(calc(1200px * var(--glow-s, 1)) calc(720px * var(--glow-s, 1)) at 10% -8%, color-mix(in srgb, var(--glow-a) min(90%, calc(var(--ga) * var(--glow-k, 1))), transparent), transparent 72%),
-    radial-gradient(calc(1000px * var(--glow-s, 1)) calc(720px * var(--glow-s, 1)) at 94% 16%, color-mix(in srgb, var(--glow-b) min(90%, calc(var(--gb) * var(--glow-k, 1))), transparent), transparent 70%),
-    linear-gradient(180deg, color-mix(in srgb, var(--glow-a) min(60%, calc(var(--gc) * var(--glow-k, 1))), transparent), transparent calc(65% * var(--glow-s, 1)));
+  /* ---- Ajustes da animação do fundo (variação "Pulsação"; a do cursor fica em glow.js, objeto GLOW_MOTION) ---- */
+  --pulse-period: 18s;  /* duração de um ciclo completo de respiração */
+  --pulse-scale: 1.1;   /* quanto cada região cresce no pico (1 = não cresce) */
+  --pulse-dim: 0.66;    /* opacidade no ponto mais fraco (1 = não varia); nunca chega a apagar */
 }
+/* Duas camadas independentes, uma por região de cor, maiores que a tela (inset negativo) para poderem se mexer sem mostrar borda. */
+.page-glow > i { position: absolute; inset: -12%; display: block; will-change: transform, opacity; }
+.page-glow__a {
+  transform-origin: 17.7% 3.2%;
+  background:
+    radial-gradient(calc(1200px * var(--glow-s, 1)) calc(720px * var(--glow-s, 1)) at 17.7% 3.2%, color-mix(in srgb, var(--glow-a) min(90%, calc(var(--ga) * var(--glow-k, 1))), transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--glow-a) min(60%, calc(var(--gc) * var(--glow-k, 1))), transparent), transparent calc(52% * var(--glow-s, 1)));
+}
+.page-glow__b {
+  transform-origin: 85.5% 22.6%;
+  background: radial-gradient(calc(1000px * var(--glow-s, 1)) calc(720px * var(--glow-s, 1)) at 85.5% 22.6%, color-mix(in srgb, var(--glow-b) min(90%, calc(var(--gb) * var(--glow-k, 1))), transparent), transparent 70%);
+}
+/* Pulsação: as duas regiões respiram em fases opostas (a segunda começa na metade do ciclo), sempre sobrepostas, sem piscar. */
+html[data-glow-motion='pulse'] .page-glow > i { animation: glow-breathe var(--pulse-period) ease-in-out infinite; }
+html[data-glow-motion='pulse'] .page-glow > .page-glow__b { animation-delay: calc(var(--pulse-period) / -2); }
+@keyframes glow-breathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(var(--pulse-scale)); opacity: var(--pulse-dim); } }
+/* Sem o fundo ligado, ou com movimento reduzido, nada se mexe. */
+html:not(.has-glow) .page-glow > i { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .page-glow > i { animation: none !important; transform: none !important; } }
+html[data-motion='reduce'] .page-glow > i { animation: none !important; transform: none !important; }
 html.has-glow .page-glow { opacity: 1; }
 :root[data-theme='amoled'] .page-glow { --ga: 26%; --gb: 22%; --gc: 6%; }
 :root[data-theme='light'] .page-glow { --ga: 24%; --gb: 20%; --gc: 7%; }
@@ -546,7 +586,19 @@ html[data-page]:not([data-page='home']) [data-only-home] { display: none !import
 /* ---------- Comentários nos cards (opção do visitante) e "Mais filtros" ---------- */
 /* Botão de comentários: no computador é só o ícone (com risco quando desligado); no celular, texto + interruptor dentro de "Mais filtros". */
 .cmt-btn { padding-inline: 12px; }
-.cmt-btn .mini-switch, .cmt-btn__t { display: none; }
+.cmt-btn .mini-switch, .cmt-btn__txt { display: none; }
+.cmt-btn { position: relative; }
+/* Dica ao passar o mouse (só computador): mesmo visual do resto do site, nasce do botão. */
+.cmt-btn::after {
+  content: attr(data-tip); position: absolute; z-index: 30; top: calc(100% + 10px); right: 0; width: max-content; max-width: 250px; padding: 9px 13px;
+  border-radius: var(--radius-s); background: var(--surface-2); color: var(--text); font-size: 0.75rem; font-weight: 500; line-height: 1.45; text-align: left;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, var(--line-strong)), 0 14px 32px rgba(0, 0, 0, 0.4), 0 0 24px var(--accent-glow);
+  opacity: 0; transform: translateY(-4px) scale(0.97); transform-origin: top right; pointer-events: none;
+  transition: opacity 140ms var(--ease-out), transform 160ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cmt-btn:hover::after, .cmt-btn:focus-visible::after { opacity: 1; transform: none; transition-delay: 300ms; }
+}
 .cmt-btn__slash { opacity: 0; transition: opacity 150ms var(--ease-out); }
 .cmt-btn[aria-pressed='false'] .cmt-btn__slash { opacity: 1; }
 .cmt-btn[aria-pressed='false'] { color: var(--muted); }
@@ -580,8 +632,11 @@ html:not([data-comments='hide']) .card__x-d { display: none !important; }
   .selects__more .select { flex: 1 1 140px; min-width: 0; }
   .selects__more .select select { width: 100%; }
   .selects__more .cmt-btn { order: 0; flex: 1 0 100%; justify-content: flex-start; }
-  .cmt-btn .mini-switch, .cmt-btn__t { display: inline-block; }
-  .cmt-btn__ico { display: none; }
+  .cmt-btn::after, .cmt-btn__ico { display: none; }
+  .cmt-btn .mini-switch { display: inline-block; margin-left: auto; }
+  .cmt-btn__txt { display: flex; flex-direction: column; gap: 2px; text-align: left; flex: 1; min-width: 0; }
+  .cmt-btn__hint { font-size: 0.75rem; font-weight: 400; line-height: 1.35; color: var(--muted); white-space: normal; }
+  .selects__more .cmt-btn { align-items: center; padding-block: 8px; min-height: 0; }
   .chips { gap: 6px; }
 }
 
