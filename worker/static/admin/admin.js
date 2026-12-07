@@ -19,7 +19,7 @@ function h(tag, attrs, ...children) {
   return el;
 }
 
-const state = { user: null, games: [], selectedId: null, filter: '', statusFilter: '', order: 'alpha', tab: 'games', settings: null };
+const state = { dirty: false, user: null, games: [], selectedId: null, filter: '', statusFilter: '', order: 'alpha', tab: 'games', settings: null };
 const STATUS = { completed: 'Finalizado', playing: 'Em andamento', occasional: 'Ocasional', abandoned: 'Abandonado', backlog: 'Na fila', wishlist: 'Lista de desejos' };
 const LOGIN_ERRORS = {
   'nao-autorizado': 'Esta conta do GitHub não tem permissão para acessar o painel.',
@@ -121,10 +121,21 @@ function renderList() {
   );
 }
 
-function select(id) {
+// Há alterações no formulário que ainda não foram salvas? Pergunta antes de trocar de jogo, de aba ou limpar.
+async function leaveOk() {
+  if (!state.dirty) return true;
+  const ok = await confirmDialog('Descartar alterações?', 'Você mexeu neste jogo e ainda não salvou. Se continuar, o que foi digitado se perde.', 'Descartar');
+  if (ok) state.dirty = false;
+  return ok;
+}
+addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+async function select(id) {
+  if (id !== state.selectedId && !(await leaveOk())) return;
   state.selectedId = id;
   renderList();
   renderEditor(state.games.find((g) => g.id === id) || null);
+  if (matchMedia('(max-width: 980px)').matches) $('#editor').scrollIntoView({ behavior: 'smooth', block: 'start' }); // celular: o editor fica abaixo da lista
 }
 
 // ---------- editor ----------
@@ -151,6 +162,9 @@ const date = (value) => h('input', { class: 'input', type: 'date', value: value 
 function renderEditor(game) {
   const g = { ...EMPTY, ...(game || {}) };
   const editing = !!game;
+  state.dirty = false;
+  const dirtyTag = h('span', { class: 'dirty', hidden: true }, 'Alterações não salvas');
+  const markDirty = () => { state.dirty = true; dirtyTag.hidden = false; };
   const q = {};
 
   q.name = text(g.name, { maxlength: 200, required: true });
@@ -223,6 +237,7 @@ function renderEditor(game) {
       q.hours_source.checked = false;
     }
     syncPreview();
+    markDirty();
   };
 
   const formEl = h('form', { class: 'form', novalidate: true },
@@ -235,7 +250,7 @@ function renderEditor(game) {
     field('Etiquetas', q.tags, { hint: 'Suas marcas pessoais, separadas por vírgula (até 12). Aparecem nos cards e viram um filtro no site.', optional: true }),
     suggestions.length > 0 && h('div', { class: 'row row--chips' }, suggestions),
     field('Descrição', q.description, { optional: true }),
-    q.shotsNote,
+    h('div', { class: 'f' }, q.shotsNote),
 
     h('div', { class: 'f' },
       h('span', { class: 'legend' }, h('span', null, 'Imagens')),
@@ -269,15 +284,19 @@ function renderEditor(game) {
         h('span', null, 'Só um jogo por vez. Abre o carrossel do site com efeito reforçado e fica mais tempo na tela. Marcar este jogo substitui o destaque atual.'))),
 
     errorBox,
-    h('div', { class: 'actions' },
+    h('div', { class: 'actions actions--sticky' },
       editing
         ? h('button', { type: 'button', class: 'btn btn--ghost-danger', onclick: () => remove(game) }, 'Excluir jogo')
         : h('span', { class: 'sub' }, 'Nada é publicado até você salvar.'),
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn btn--quiet', onclick: () => { state.selectedId = null; renderList(); renderEditor(null); toast('Formulário limpo.'); } }, editing ? 'Novo jogo' : 'Limpar'),
+        h('button', { type: 'button', class: 'btn btn--quiet', onclick: async () => { if (!(await leaveOk())) return; state.selectedId = null; renderList(); renderEditor(null); toast('Formulário limpo.'); } }, editing ? 'Novo jogo' : 'Limpar'),
         saveBtn)),
   );
 
+  formEl.addEventListener('input', markDirty);
+  formEl.addEventListener('change', markDirty);
+  // Ctrl+S (ou Cmd+S) salva sem precisar descer até o botão.
+  formEl.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); formEl.requestSubmit(); } });
   formEl.addEventListener('submit', async (e) => {
     e.preventDefault();
     errorBox.hidden = true;
@@ -309,7 +328,7 @@ function renderEditor(game) {
 
   $('#editor').replaceChildren(
     steamSearchBox(editing),
-    h('div', { class: 'panel__head' }, h('h2', null, editing ? `Editando: ${g.name}` : 'Dados do jogo')),
+    h('div', { class: 'panel__head' }, h('h2', null, editing ? `Editando: ${g.name}` : 'Dados do jogo'), dirtyTag),
     formEl,
   );
 }
@@ -434,12 +453,14 @@ const TABS = [
 function renderTabs() {
   $('#tabs').replaceChildren(
     ...TABS.map(([id, label]) =>
-      h('button', { type: 'button', class: 'tabs__btn', 'aria-current': String(state.tab === id), onclick: () => showTab(id) }, label)),
+      h('button', { type: 'button', class: 'tabs__btn', 'aria-current': String(state.tab === id), onclick: async () => { if (id !== state.tab && !(await leaveOk())) return; showTab(id); } }, label)),
   );
+  $('#tabs .tabs__btn[aria-current="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); // celular: a aba atual não fica escondida na rolagem
 }
 
 async function showTab(id) {
   state.tab = id;
+  history.replaceState(null, '', `${location.pathname}#${id}`); // recarregar a página volta para a mesma aba
   renderTabs();
   const body = $('#tabbody');
   body.replaceChildren(h('p', { class: 'loading' }, 'Carregando…'));
@@ -461,7 +482,7 @@ async function renderGamesTab(body) {
       h('section', { class: 'panel', 'aria-labelledby': 'libH' },
         h('div', { class: 'panel__head' },
           h('div', null, h('h2', { id: 'libH' }, 'Biblioteca'), h('span', { class: 'sub', id: 'count' })),
-          h('button', { type: 'button', class: 'btn', onclick: () => { state.selectedId = null; renderList(); renderEditor(null); $('#steam-q')?.focus(); } }, 'Novo jogo')),
+          h('button', { type: 'button', class: 'btn', onclick: async () => { if (!(await leaveOk())) return; state.selectedId = null; renderList(); renderEditor(null); $('#steam-q')?.focus(); } }, 'Novo jogo')),
         h('input', { class: 'input', type: 'search', placeholder: 'Filtrar por nome', 'aria-label': 'Filtrar por nome', value: state.filter, oninput: (e) => { state.filter = e.target.value; renderList(); } }),
         h('div', { class: 'filters' },
           h('select', { class: 'select', 'aria-label': 'Filtrar por status', onchange: (e) => { state.statusFilter = e.target.value; renderList(); } },
@@ -761,6 +782,19 @@ async function renderFeaturesTab(body) {
 
   const wishInput = h('input', { class: 'input', type: 'url', inputmode: 'url', placeholder: 'https://store.steampowered.com/wishlist/id/seu-perfil/', value: wish.url, oninput: (e) => { wish.url = e.target.value.trim(); } });
 
+  // Grupos recolhíveis (a escolha fica salva neste navegador).
+  const groups = [];
+  const collapsed = () => { try { return new Set(JSON.parse(localStorage.getItem('pk-admin-collapsed') || '[]')); } catch { return new Set(); } };
+  const toggle = (sec, head, id, silent = false) => {
+    const closed = !sec.classList.contains('is-collapsed');
+    sec.classList.toggle('is-collapsed', closed);
+    head.setAttribute('aria-expanded', String(!closed));
+    if (silent) return;
+    const set = collapsed();
+    closed ? set.add(id) : set.delete(id);
+    try { localStorage.setItem('pk-admin-collapsed', JSON.stringify([...set])); } catch { /* modo privado */ }
+  };
+  const setAll = (close) => groups.forEach(([sec, head, id]) => { if (sec.classList.contains('is-collapsed') !== close) toggle(sec, head, id); });
   const group = (g) => {
     const rows = g.items.map(([key, title, text, spec]) => {
       const input = h('input', { type: 'checkbox', checked: draft[key] !== false, onchange: (e) => { draft[key] = e.target.checked; if (g.master) syncMaster(); } });
@@ -772,17 +806,28 @@ async function renderFeaturesTab(body) {
     });
     const syncMaster = () => rows.forEach((r) => r.node.classList.toggle('is-off', draft[g.master] === false && r.key !== g.master));
     if (g.master) syncMaster();
-    return h('section', { class: 'panel fgroup' },
-      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, g.title), h('span', { class: 'sub' }, g.text))),
+    const id = `fg-${g.title}`;
+    const sec = h('section', { class: 'panel fgroup' });
+    const head = h('button', { type: 'button', class: 'fgroup__head', 'aria-expanded': 'true', onclick: () => toggle(sec, head, id) },
+      h('div', null, h('h2', null, g.title), h('span', { class: 'sub' }, g.text)),
+      h('span', { class: 'fgroup__chev', 'aria-hidden': 'true' }));
+    sec.append(head);
+    sec.append(h('div', { class: 'fgroup__body' },
       h('div', { class: 'switches' }, rows.map((r) => r.node)),
       g.wishlistUrl && h('div', { class: 'f' },
         h('label', { class: 'legend' }, h('span', null, 'Endereço da sua lista de desejos na Steam')),
         wishInput,
-        h('p', { class: 'hint' }, 'O botão "Ver na Steam" leva para este link, para quem quiser presentear. Deixe vazio para não mostrar o botão.')));
+        h('p', { class: 'hint' }, 'O botão "Ver na Steam" leva para este link, para quem quiser presentear. Deixe vazio para não mostrar o botão.'))));
+    groups.push([sec, head, id]);
+    if (collapsed().has(id)) toggle(sec, head, id, true);
+    return sec;
   };
 
   body.replaceChildren(
     h('div', { class: 'fgroups' },
+      h('div', { class: 'row row--tools' },
+        h('button', { type: 'button', class: 'btn btn--quiet btn--sm', onclick: () => setAll(true) }, 'Recolher tudo'),
+        h('button', { type: 'button', class: 'btn btn--quiet btn--sm', onclick: () => setAll(false) }, 'Expandir tudo')),
       FEATURE_GROUPS.map(group),
       h('section', { class: 'panel fgroup' },
         h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Dados e manutenção'), h('span', { class: 'sub' }, 'Ferramentas gerais, que não mudam o visual do site.'))),
@@ -815,8 +860,8 @@ async function renderSteamTab(body) {
   };
 
   const linked = st.steamId
-    ? h('div', { class: 'steam' },
-        st.avatar && h('img', { class: 'steam__avatar', src: st.avatar, alt: '', referrerpolicy: 'no-referrer' }),
+    ? h('div', { class: 'steamacc' },
+        st.avatar && h('img', { class: 'steamacc__avatar', src: st.avatar, alt: '', referrerpolicy: 'no-referrer' }),
         h('div', null,
           h('b', null, st.name || 'Conta vinculada'),
           h('span', { class: 'sub' }, `SteamID ${st.steamId} · ${st.source === 'panel' ? 'vinculada pelo painel' : 'vem do arquivo de configuração (STEAM_ID)'}`)))
@@ -853,9 +898,9 @@ async function renderVisitsTab(body) {
     h('section', { class: 'panel' },
       h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Visitas ao site'), h('span', { class: 'sub' }, 'Contagem simples e anônima, sem cookies. Guarda só números por dia.'))),
       h('div', { class: 'tiles' }, tile('Hoje', v.today), tile('Últimos 7 dias', v.last7), tile('Últimos 30 dias', v.last30), tile('Desde o início', v.total)),
-      h('div', { class: 'chart', role: 'img', 'aria-label': `Visitas por dia nos últimos 30 dias, máximo ${max}` },
+      h('div', { class: 'chartwrap' }, h('span', { class: 'chart__max', 'aria-hidden': 'true' }, `máx. ${max}`), h('div', { class: 'chart', role: 'img', 'aria-label': `Visitas por dia nos últimos 30 dias, máximo ${max}` },
         v.series.map((d) => h('div', { class: 'chart__col', title: `${fmtDay(d.day)}: ${d.views} visita(s), ${d.uniques} visitante(s)` },
-          h('span', { class: 'chart__bar', style: `height:${Math.max(d.views ? 4 : 1, (d.views / max) * 100)}%` })))),
+          h('span', { class: 'chart__bar', style: `height:${Math.max(d.views ? 4 : 1, (d.views / max) * 100)}%` }))))),
       h('div', { class: 'chart__axis' }, h('span', null, fmtDay(v.series[0].day)), h('span', null, 'Hoje')),
       h('p', { class: 'hint' }, '"Visitas" conta cada vez que alguém abre o site (uma por sessão do navegador). "Visitantes" conta cada navegador uma vez por dia. As suas próprias visitas também entram na conta.')),
   );
@@ -880,6 +925,8 @@ async function start() {
     if (me.authenticated) {
       state.user = me.login;
       const steamResult = new URLSearchParams(location.search).get('steam');
+      const fromHash = location.hash.slice(1);
+      if (TABS.some(([id]) => id === fromHash)) state.tab = fromHash;
       history.replaceState(null, '', location.pathname);
       if (steamResult) state.tab = 'steam';
       await renderDashboard();
