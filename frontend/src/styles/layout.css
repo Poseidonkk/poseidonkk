@@ -55,6 +55,7 @@
 /* Um painel só, como os de "Estatísticas": mesma superfície, anel e raio; colunas de largura igual e mesmo respiro em todas. */
 .strip { margin-top: 56px; }
 .strip__panel {
+  -webkit-user-select: none; user-select: none; cursor: default;
   position: relative; isolation: isolate; overflow: hidden;
   display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
   border-radius: var(--radius-l); background: var(--surface); box-shadow: 0 0 0 1px var(--line);
