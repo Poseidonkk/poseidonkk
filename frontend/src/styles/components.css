@@ -19,7 +19,7 @@
 @media (hover: hover) and (pointer: fine) { .chip[aria-pressed='false']:hover { background: var(--surface-2); color: var(--text); } }
 
 /* ---------- Cards ---------- */
-.card { display: flex; flex-direction: column; gap: 12px; min-width: 0; transition: transform var(--dur-press) var(--ease-out); }
+.card { -webkit-user-select: none; user-select: none; display: flex; flex-direction: column; gap: 12px; min-width: 0; transition: transform var(--dur-press) var(--ease-out); }
 .card:active { transform: scale(0.97); }
 
 .card__media {
@@ -28,7 +28,8 @@
   transition: transform 360ms var(--ease-out), box-shadow var(--dur-hover) var(--ease-out); /* soltar o card é mais lento que pressionar: volta suave, sem "tremer" */
 }
 .card__media .art, .card__media img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.card__media img { object-fit: cover; transition: transform 200ms var(--ease-out); }
+.card__media img { object-fit: cover; transition: transform 200ms var(--ease-out); -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
+.card__media { -webkit-user-select: none; user-select: none; }
 /* Degradê na base da capa: a nota fica legível sobre qualquer arte. */
 .card__scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(4, 8, 16, 0.62) 0%, rgba(4, 8, 16, 0) 38%); pointer-events: none; }
 /* Brilho que acompanha o mouse (posição vem de library.js). */

@@ -22,6 +22,9 @@ import { trackVisit } from './track.js';
 import { renderWishlist, syncWishlistLayout } from './wishlist.js';
 import { h, setOptimizeImages } from './util.js';
 
+// Imagens dos cards não são arrastáveis (clicar e arrastar não "pega" a capa); clique, hover e links seguem normais.
+document.addEventListener('dragstart', (e) => { if (e.target instanceof HTMLImageElement && e.target.closest('.card, .wcard, .shelf__card')) e.preventDefault(); });
+
 const NOTICES = {
   demo: 'Modo demonstração: estes jogos são fictícios. Para ver a sua biblioteca, coloque o endereço do Worker em config.js.',
   snapshot: 'O servidor não respondeu; mostrando a última cópia salva da biblioteca.',
