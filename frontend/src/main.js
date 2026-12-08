@@ -101,7 +101,8 @@ async function start() {
   const [{ games, source }, settings, found] = await Promise.all([loadGames(), loadSettings(), loadPages()]);
   renderNavigation({ pages: orderPages(found, settings.pageOrder) }); // agora com as páginas do site (menu da marca)
   // Jogos na lista de desejos ficam à parte: sem nota, fora da biblioteca, das estatísticas e dos destaques.
-  state.wishlist = games.filter((g) => g.status === 'wishlist');
+  // Mesma ordem da seção (A–Z): a numeração e as setas da janela do jogo seguem o que o visitante vê na tela.
+  state.wishlist = games.filter((g) => g.status === 'wishlist').sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
   const library = games.filter((g) => g.status !== 'wishlist');
   state.games = library;
   state.wishlistUrl = settings.wishlistUrl;
