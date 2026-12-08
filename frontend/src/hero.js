@@ -250,6 +250,31 @@ export function mountHero(root, games) {
 
   root.replaceChildren(stage);
   root.hidden = false;
+
+  // Ajuste de altura: o destaque tem a altura de --hero-h (cabe na janela). Títulos longos encolhem só o necessário
+  // para o texto caber nela, em vez de esticar o cartão e passar do fim da tela. Todos os slides ficam com a mesma altura.
+  const MIN_TITLE = 30;
+  function fit() {
+    const limit = parseFloat(getComputedStyle(stage).minHeight) || 0;
+    if (!limit) return;
+    slides.forEach((slide) => {
+      const title = slide.querySelector('.slide__title'), body = slide.querySelector('.slide__body');
+      if (!title || !body) return;
+      title.style.fontSize = '';
+      let fs = parseFloat(getComputedStyle(title).fontSize);
+      for (let n = 0; n < 24 && body.offsetHeight > limit && fs > MIN_TITLE; n++) {
+        fs = Math.max(MIN_TITLE, fs * 0.94);
+        title.style.fontSize = `${fs.toFixed(1)}px`;
+      }
+    });
+  }
+  let fitRaf = 0;
+  const refit = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fit); };
+  window.addEventListener('resize', refit);
+  window.addEventListener('orientationchange', refit);
+  fit();
+  document.fonts?.ready.then(refit);
+
   sync();
   restart();
 }

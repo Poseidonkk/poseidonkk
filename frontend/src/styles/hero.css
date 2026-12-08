@@ -3,7 +3,10 @@
 .hero[hidden] { display: none; }
 
 .hero__stage {
-  position: relative; isolation: isolate; display: grid; min-height: 560px;
+  /* Altura do destaque = o que sobra da janela (abaixo do cabeçalho), entre 400 e 560px. Textos, respiros e capa escalam a partir dela, então nada corta. */
+  --hero-h: clamp(400px, calc(100vh - 190px), 560px);
+  --hero-h: clamp(400px, calc(100dvh - 190px), 560px);
+  position: relative; isolation: isolate; display: grid; min-height: var(--hero-h);
   border-radius: 32px; overflow: hidden; background: #060b17; color: var(--on-media);
   box-shadow: 0 0 0 1px rgba(110, 160, 255, 0.18), 0 40px 90px rgba(0, 0, 0, 0.45);
   transition: box-shadow 400ms var(--ease-out);
@@ -48,7 +51,7 @@
 .slide.is-featured.is-active .slide__aura { opacity: 1; }
 
 /* Texto: lidera a coreografia, filho a filho. */
-.slide__body { position: relative; max-width: 700px; padding: 64px 24px 88px 64px; display: flex; flex-direction: column; gap: 22px; }
+.slide__body { position: relative; max-width: 700px; padding: calc(var(--hero-h) * 0.114) 24px calc(var(--hero-h) * 0.157) 64px; display: flex; flex-direction: column; gap: clamp(10px, calc(var(--hero-h) * 0.04), 22px); }
 .slide__body > * {
   opacity: 0; transform: translateY(10px);
   transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
@@ -70,7 +73,7 @@
 .slide:not(.is-featured) .eyebrow { color: var(--on-media-muted); background: rgba(255, 255, 255, 0.08); box-shadow: none; }
 
 .slide__title {
-  font-family: var(--font-display); font-weight: 700; font-size: clamp(2.5rem, 6.2vw, 5.75rem); line-height: 0.96; letter-spacing: -0.04em;
+  font-family: var(--font-display); font-weight: 700; font-size: clamp(2rem, min(6.2vw, calc(var(--hero-h) * 0.165)), 5.75rem); line-height: 0.96; letter-spacing: -0.04em;
   text-wrap: balance;
 }
 .slide__quote {
@@ -85,12 +88,12 @@
 
 /* Capa em primeiro plano: segue a coreografia, com parallax leve (só mouse) no contêiner externo. */
 .slide__poster {
-  padding: 56px 72px 56px 0;
+  padding: calc(var(--hero-h) * 0.1) 72px calc(var(--hero-h) * 0.1) 0;
   transform: translate3d(calc(var(--px, 0) * 12px), calc(var(--py, 0) * 9px), 0);
   transition: transform 320ms var(--ease-out);
 }
 .slide__poster-in {
-  position: relative; width: clamp(190px, 19vw, 280px); aspect-ratio: 2 / 3; border-radius: 18px; overflow: hidden; isolation: isolate;
+  position: relative; width: clamp(120px, min(19vw, calc(var(--hero-h) * 0.5)), 280px); aspect-ratio: 2 / 3; border-radius: 18px; overflow: hidden; isolation: isolate;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 40px 80px rgba(0, 0, 0, 0.6), 0 0 80px rgba(0, 0, 0, 0.35);
   opacity: 0; transform: translateY(14px) scale(0.96);
   transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
@@ -130,12 +133,14 @@
 @media (max-width: 960px) {
   .slide__body { padding-left: 40px; }
   .slide__poster { padding-right: 40px; }
-  .slide__poster-in { width: clamp(150px, 22vw, 200px); }
+  .slide__poster-in { width: clamp(120px, min(22vw, calc(var(--hero-h) * 0.42)), 200px); }
 }
-@media (max-width: 960px) { .hero__stage { min-height: 480px; } }
+@media (max-width: 960px) { .hero__stage { --hero-h: clamp(380px, calc(100vh - 190px), 500px); --hero-h: clamp(380px, calc(100dvh - 190px), 500px); } }
+/* Janelas baixas: a citação cede lugar para o resto caber inteiro. */
+@media (min-width: 721px) and (max-height: 700px) { .slide__quote { -webkit-line-clamp: 1; font-size: 1rem; } .slide__rating { font-size: 2.5rem; } }
 @media (max-width: 720px) {
   .hero { margin-top: 16px; }
-  .hero__stage { min-height: 370px; border-radius: 24px; }
+  .hero__stage { --hero-h: 370px; border-radius: 24px; }
   .slide { grid-template-columns: minmax(0, 1fr); align-items: end; }
   .slide__poster { display: none; }
   .slide__body { padding: 56px 20px 22px; gap: 10px; }
@@ -148,7 +153,7 @@
   .slide__actions .btn { min-height: 2.75rem; padding: 0 18px; }
 }
 
-@media (max-width: 720px) and (max-height: 700px) { .hero__stage { min-height: 330px; } .slide__quote { -webkit-line-clamp: 1; } }
+@media (max-width: 720px) and (max-height: 700px) { .hero__stage { --hero-h: 330px; } .slide__quote { -webkit-line-clamp: 1; } }
 
 /* Destaque "sólido": sem seleção de texto, arrasto lateral para trocar de slide. */
 .hero__stage { user-select: none; -webkit-user-select: none; touch-action: pan-y; cursor: grab; }
