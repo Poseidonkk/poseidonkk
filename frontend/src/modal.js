@@ -250,6 +250,8 @@ function show(id, dir = 0) {
 
   if (!dlg.open) {
     dlg.showModal();
+    // Foco inicial no próprio modal (e não na seta "anterior", que mostrava um anel ao abrir por link ou teclado).
+    dlg.tabIndex = -1; dlg.focus({ preventScroll: true });
     // O modal nasce a partir do card clicado (só no desktop).
     if (lastOrigin && window.innerWidth > 720) {
       const o = lastOrigin.getBoundingClientRect();

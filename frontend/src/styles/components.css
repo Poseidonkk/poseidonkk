@@ -66,11 +66,11 @@
 .card__meta { font-size: 0.8125rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Ponto de status antes do gênero. */
 .card__meta::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; vertical-align: 1px; background: var(--dot, var(--muted)); }
-.card[data-status='completed'] { --dot: #3ddc97; }
-.card[data-status='playing'] { --dot: #ffc857; }
-.card[data-status='occasional'] { --dot: #b794ff; }
-.card[data-status='abandoned'] { --dot: #ff6b7a; }
-.card[data-status='backlog'] { --dot: #6aa8ff; }
+.card[data-status='completed'] { --dot: var(--st-done); }
+.card[data-status='playing'] { --dot: var(--st-play); }
+.card[data-status='occasional'] { --dot: var(--st-occ); }
+.card[data-status='abandoned'] { --dot: var(--st-aband); }
+.card[data-status='backlog'] { --dot: var(--st-backlog); }
 .card__extra { display: none; }
 
 /* Layout horizontal */

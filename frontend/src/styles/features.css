@@ -318,7 +318,7 @@ html:has(dialog.modal[open]) .totop { opacity: 0; pointer-events: none; }
 .wish .card__media { filter: saturate(0.82); }
 .wish .card:hover .card__media, .wish .card:focus-visible .card__media { filter: none; }
 .badge--wish { left: 10px; top: 10px; color: var(--cyan); } /* selo sobre a capa (fundo escuro em todos os temas): ciano fixo, não o --highlight do tema claro */
-.card[data-status='wishlist'] { --dot: #ff8fd0; }
+.card[data-status='wishlist'] { --dot: var(--st-wish); }
 
 /* ---------- Estatísticas: linha do tempo ---------- */
 .panel--wide { grid-column: 1 / -1; }
@@ -408,6 +408,7 @@ html.js-reveal .insights.in .tl__bar i { animation: tl-grow 640ms var(--ease-out
 .footer__btn.btn { min-height: 0; padding: 8px 16px; font-size: 0.8125rem; background: transparent; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
 @media (hover: hover) and (pointer: fine) { .footer__btn.btn:hover { color: var(--text); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--highlight); } }
 .footer__btn.btn[aria-pressed='true'] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--highlight); }
+.modal:focus { outline: none; } /* o foco inicial fica no próprio modal, sem anel em volta de tudo */
 .footer__btn:focus-visible { outline: 2px solid var(--highlight); outline-offset: 3px; }
 /* Botão do rodapé "Reduzir animações" ligado: nada se mexe sozinho. */
 html[data-motion='reduce'], html[data-motion='reduce'] body { scroll-behavior: auto !important; }

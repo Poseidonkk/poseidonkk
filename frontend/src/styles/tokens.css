@@ -26,6 +26,8 @@
 }
 
 :root[data-theme='dark'] {
+  /* cores de status (bolinha do card) */
+  --st-done: #3ddc97; --st-play: #ffc857; --st-occ: #b794ff; --st-aband: #ff6b7a; --st-backlog: #6aa8ff; --st-wish: #ff8fd0;
   color-scheme: dark;
   --bg: #070b14;
   --bg-glow: rgba(47, 123, 255, 0.2);
@@ -46,6 +48,8 @@
 }
 
 :root[data-theme='amoled'] {
+  /* cores de status (bolinha do card) */
+  --st-done: #3ddc97; --st-play: #ffc857; --st-occ: #b794ff; --st-aband: #ff6b7a; --st-backlog: #6aa8ff; --st-wish: #ff8fd0;
   color-scheme: dark;
   --bg: #000000;
   --bg-glow: rgba(47, 123, 255, 0.12);
@@ -66,6 +70,8 @@
 }
 
 :root[data-theme='light'] {
+  /* cores de status: tons mais fortes para contrastar com o fundo claro */
+  --st-done: #12a06a; --st-play: #d18a00; --st-occ: #7a4fe0; --st-aband: #e0364d; --st-backlog: #2f6fe0; --st-wish: #d0449a;
   color-scheme: light;
   --bg: #f3f6fc;
   --bg-glow: rgba(47, 123, 255, 0.1);
