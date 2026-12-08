@@ -434,6 +434,9 @@ html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-mo
   position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; overflow: hidden;
   transition: opacity 700ms var(--ease-out), --glow-a 1000ms ease, --glow-b 1000ms ease;
   --ga: 34%; --gb: 28%; --gc: 9%;
+  /* Largura útil do site (= .wrap em base.css). Em telas mais largas o brilho nasce e termina dentro dela, não na borda da janela. */
+  --gw: min(100vw, 1320px);
+  --gx0: calc(50% - var(--gw) / 2);
   /* ---- Ajustes da animação do fundo (variação "Pulsação"; a do cursor fica em glow.js, objeto GLOW_MOTION) ---- */
   --pulse-period: 9s;   /* duração de um ciclo completo de respiração (menor = mais rápido) */
   --pulse-scale: 1.22;  /* quanto cada região cresce no pico (1 = não cresce) */
@@ -442,14 +445,21 @@ html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-mo
 /* Duas camadas independentes, uma por região de cor, maiores que a tela (inset negativo) para poderem se mexer sem mostrar borda. */
 .page-glow > i { position: absolute; inset: -12%; display: block; will-change: transform, opacity; }
 .page-glow__a {
-  transform-origin: 17.7% 3.2%;
+  transform-origin: calc(var(--gx0) + var(--gw) * 0.10) 3.2%;
   background:
-    radial-gradient(calc(1200px * var(--glow-s, 1)) calc(720px * var(--glow-s, 1)) at 17.7% 3.2%, color-mix(in srgb, var(--glow-a) min(90%, calc(var(--ga) * var(--glow-k, 1))), transparent), transparent 72%),
+    radial-gradient(min(calc(1200px * var(--glow-s, 1)), 1254px) calc(720px * var(--glow-s, 1)) at calc(var(--gx0) + var(--gw) * 0.10) 3.2%, color-mix(in srgb, var(--glow-a) min(90%, calc(var(--ga) * var(--glow-k, 1))), transparent), transparent 72%),
     linear-gradient(180deg, color-mix(in srgb, var(--glow-a) min(60%, calc(var(--gc) * var(--glow-k, 1))), transparent), transparent calc(52% * var(--glow-s, 1)));
 }
 .page-glow__b {
-  transform-origin: 85.5% 22.6%;
-  background: radial-gradient(calc(1000px * var(--glow-s, 1)) calc(720px * var(--glow-s, 1)) at 85.5% 22.6%, color-mix(in srgb, var(--glow-b) min(90%, calc(var(--gb) * var(--glow-k, 1))), transparent), transparent 70%);
+  transform-origin: calc(var(--gx0) + var(--gw) * 0.94) 22.6%;
+  background: radial-gradient(min(calc(1000px * var(--glow-s, 1)), 1056px) calc(720px * var(--glow-s, 1)) at calc(var(--gx0) + var(--gw) * 0.94) 22.6%, color-mix(in srgb, var(--glow-b) min(90%, calc(var(--gb) * var(--glow-k, 1))), transparent), transparent 70%);
+}
+/* Telas mais largas que o site: o brilho some suavemente ao chegar nas bordas do conteúdo (inclusive no ajuste máximo). */
+@media (min-width: 1321px) {
+  .page-glow {
+    -webkit-mask-image: linear-gradient(90deg, transparent calc(50% - var(--gw) / 2), #000 calc(50% - var(--gw) / 2 + 120px), #000 calc(50% + var(--gw) / 2 - 120px), transparent calc(50% + var(--gw) / 2));
+            mask-image: linear-gradient(90deg, transparent calc(50% - var(--gw) / 2), #000 calc(50% - var(--gw) / 2 + 120px), #000 calc(50% + var(--gw) / 2 - 120px), transparent calc(50% + var(--gw) / 2));
+  }
 }
 /* Pulsação: as duas regiões respiram em fases opostas (a segunda começa na metade do ciclo), sempre sobrepostas, sem piscar. */
 html[data-glow-motion='pulse'] .page-glow > i { animation: glow-breathe var(--pulse-period) ease-in-out infinite; }
