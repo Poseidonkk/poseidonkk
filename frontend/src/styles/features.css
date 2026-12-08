@@ -19,15 +19,18 @@
 .games.is-entering .ring__arc { animation: ring-fill 760ms var(--ease-out) calc(min(var(--i, 0), 7) * 40ms + 260ms) backwards; }
 .games.is-entering .ring::after { animation: ring-sheen 1100ms ease-in-out calc(min(var(--i, 0), 7) * 40ms + 900ms) 1; }
 /* Nota 10: arco e halo dourados, com pulsação lenta. */
-.ring--ten { animation: ring-gold 2.8s ease-in-out infinite; }
+.ring--ten { box-shadow: 0 0 0 1px rgba(255, 207, 96, 0.5), 0 0 8px 1px rgba(255, 186, 52, 0.32), 0 4px 14px rgba(0, 0, 0, 0.35); }
+/* A pulsação é a opacidade de um halo (roda na GPU), em vez de animar box-shadow (repintava a cada quadro em cada nota 10). */
+.ring--ten::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: 0 0 0 1px rgba(255, 220, 130, 0.95), 0 0 20px 5px rgba(255, 186, 52, 0.58); animation: ring-gold 2.8s ease-in-out infinite; }
 .ring--ten .ring__arc { stroke: url(#pkGold); }
 .ring--ten b { color: #ffe7ab; }
 @keyframes ring-gold {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 207, 96, 0.5), 0 0 8px 1px rgba(255, 186, 52, 0.32), 0 4px 14px rgba(0, 0, 0, 0.35); }
-  50% { box-shadow: 0 0 0 1px rgba(255, 220, 130, 0.95), 0 0 20px 5px rgba(255, 186, 52, 0.58), 0 4px 14px rgba(0, 0, 0, 0.35); }
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .ring--ten { animation: none; box-shadow: 0 0 0 1px rgba(255, 220, 130, 0.85), 0 0 14px 2px rgba(255, 186, 52, 0.45); } }
-html[data-motion='reduce'] .ring--ten { animation: none; box-shadow: 0 0 0 1px rgba(255, 220, 130, 0.85), 0 0 14px 2px rgba(255, 186, 52, 0.45); }
+@media (prefers-reduced-motion: reduce) { .ring--ten::before { animation: none; opacity: 0; } .ring--ten { box-shadow: 0 0 0 1px rgba(255, 220, 130, 0.85), 0 0 14px 2px rgba(255, 186, 52, 0.45); } }
+html[data-motion='reduce'] .ring--ten::before { animation: none; opacity: 0; }
+html[data-motion='reduce'] .ring--ten { box-shadow: 0 0 0 1px rgba(255, 220, 130, 0.85), 0 0 14px 2px rgba(255, 186, 52, 0.45); }
 @keyframes ring-fill { from { stroke-dasharray: 0 100; } }
 @keyframes ring-sheen { 0% { opacity: 1; transform: translateX(-110%); } 100% { opacity: 1; transform: translateX(110%); } }
 .games[data-layout='list'] .ring { width: 40px; height: 40px; }
@@ -36,10 +39,10 @@ html[data-motion='reduce'] .ring--ten { animation: none; box-shadow: 0 0 0 1px r
 /* Prévia do comentário: só com mouse, só nos cards verticais. Fica acima do anel, que continua visível. */
 .card__peek {
   position: absolute; z-index: 1; left: 8px; right: 8px; bottom: 64px; padding: 10px 12px; border-radius: 12px;
-  background: rgba(4, 8, 16, 0.84); color: var(--on-media); font-size: 0.75rem; line-height: 1.45; pointer-events: none;
+  background: rgba(4, 8, 16, 0.9); color: var(--on-media); font-size: 0.75rem; line-height: 1.45; pointer-events: none;
   display: none; flex-direction: column; gap: 4px; opacity: 0; transform: translateY(10px);
   transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-out);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); backdrop-filter: blur(6px);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 .card__peek small { font-size: 0.625rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cyan); }
 .card__peek span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
