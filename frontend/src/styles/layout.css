@@ -52,15 +52,45 @@
 .sec-head h2 { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.875rem, 3.6vw, 3rem); letter-spacing: -0.035em; line-height: 1; }
 
 /* ---------- Resumo ---------- */
-.strip { margin-top: 72px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.strip__item { padding: 8px 32px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
-.strip__item:first-child { border-left: 0; padding-left: 0; }
-.strip__value { font-family: var(--font-display); font-weight: 600; font-size: clamp(2.5rem, 5.6vw, 4.75rem); letter-spacing: -0.045em; line-height: 0.95; font-variant-numeric: tabular-nums; }
-.strip__label { font-size: 0.8125rem; letter-spacing: 0.02em; color: var(--muted); }
+/* Um painel só, como os de "Estatísticas": mesma superfície, anel e raio; colunas de largura igual e mesmo respiro em todas. */
+.strip { margin-top: 56px; }
+.strip__panel {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  border-radius: var(--radius-l); background: var(--surface); box-shadow: 0 0 0 1px var(--line);
+}
+/* Luz suave da cor de destaque no canto, o mesmo vocabulário do fundo e do hero. */
+.strip__panel::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(60% 140% at 0% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+}
+.strip__item { position: relative; padding: 26px 32px 28px; display: flex; flex-direction: column; gap: 14px; transition: background-color var(--dur-hover) var(--ease-out); }
+.strip__item + .strip__item::before { content: ''; position: absolute; left: 0; top: 24px; bottom: 24px; width: 1px; background: var(--line); }
+.strip__label {
+  order: -1; display: flex; align-items: center; gap: 10px;
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
+}
+.strip__label::before { content: ''; width: 18px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--highlight)); flex: none; transition: width 240ms var(--ease-out); }
+.strip__value {
+  font-family: var(--font-display); font-weight: 600; font-size: clamp(2.25rem, 4.2vw, 3.75rem); letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, var(--text) 35%, color-mix(in srgb, var(--accent) 55%, var(--text))); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  .strip__item:hover { background-color: color-mix(in srgb, var(--accent) 5%, transparent); }
+  .strip__item:hover .strip__label::before { width: 28px; }
+}
+/* Entrada em sequência: cada item sobe um pouco depois do anterior. */
+html.js-reveal .strip .strip__item { opacity: 0; transform: translateY(10px); }
+html.js-reveal .strip.in .strip__item { opacity: 1; transform: none; transition: opacity 480ms var(--ease-out) calc(var(--si, 0) * 70ms + 120ms), transform 480ms var(--ease-out) calc(var(--si, 0) * 70ms + 120ms), background-color var(--dur-hover) var(--ease-out); }
 @media (max-width: 720px) {
-  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 0; margin-top: 44px; }
-  .strip__item:nth-child(odd) { border-left: 0; padding-left: 0; }
-  .strip__item { padding-inline: 16px; }
+  .strip { margin-top: 40px; }
+  .strip__panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .strip__item { padding: 20px 18px 22px; gap: 12px; }
+  .strip__item + .strip__item::before { display: none; }
+  .strip__item:nth-child(even)::before { content: ''; display: block; top: 18px; bottom: 18px; }
+  .strip__item:nth-child(n+3)::after { content: ''; position: absolute; left: 18px; right: 18px; top: 0; height: 1px; background: var(--line); }
+  .strip__label { gap: 8px; font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.01em; text-transform: none; white-space: nowrap; }
+  .strip__label::before { width: 10px; }
 }
 
 /* ---------- Jogando agora ---------- */

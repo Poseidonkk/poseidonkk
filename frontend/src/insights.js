@@ -17,12 +17,13 @@ export function renderStrip(root, games) {
   const shown = items.filter(([v], i) => i === 0 || (v != null && v > 0));
   root.hidden = !games.length || !featureOn('statsStrip');
   root.replaceChildren(
-    ...shown.map(([v, dec, l]) =>
-      h('div', { class: 'strip__item' },
-        // data-count: o número sobe de 0 até o valor quando a faixa aparece na tela (ver scroll.js).
-        h('span', { class: 'strip__value', dataset: v == null ? {} : { count: String(v), dec: String(dec) } }, v == null ? '—' : dec ? fmtAvg(v) : String(v)),
-        h('span', { class: 'strip__label' }, l)),
-    ),
+    h('div', { class: 'strip__panel', style: `--n:${shown.length}` },
+      ...shown.map(([v, dec, l], i) =>
+        h('div', { class: 'strip__item', style: `--si:${i}` },
+          // data-count: o número sobe de 0 até o valor quando a faixa aparece na tela (ver scroll.js).
+          h('span', { class: 'strip__value', dataset: v == null ? {} : { count: String(v), dec: String(dec) } }, v == null ? '—' : dec ? fmtAvg(v) : String(v)),
+          h('span', { class: 'strip__label' }, l)),
+      )),
   );
 }
 

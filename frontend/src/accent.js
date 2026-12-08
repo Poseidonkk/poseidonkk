@@ -3,6 +3,7 @@
 
 import { h, icon } from './util.js';
 import { state } from './store.js';
+import { motionReduced, toggleMotion } from './a11y.js';
 import { glowAvailable, getGlowLevel, setGlowLevel, glowOn, getGlowMotion, setGlowMotion, glowMotionModes, glowMotionLocked } from './glow.js';
 
 const KEY = 'pk-accent';
@@ -127,11 +128,19 @@ export function initAccent(enabled) {
     window.addEventListener('pk-glow-toggled', paintLevel);
     paintLevel();
   }
+  // Mesmo botão do rodapé: desliga animações, rolagem suave e carrossel automático (a página recarrega).
+  const reduced = motionReduced();
+  const reduce = h('button', {
+    type: 'button', class: 'accent__reduce', 'aria-pressed': String(reduced),
+    title: reduced ? 'Volta a ligar as animações, a rolagem suave e o carrossel automático' : 'Desliga animações, rolagem suave e o carrossel automático',
+    onclick: toggleMotion,
+  }, h('span', { class: 'accent__reduceTxt' }, 'Reduzir animações'), h('span', { class: 'mini-switch', 'aria-hidden': 'true' }));
   pop.replaceChildren(
     h('p', { class: 'accent__title' }, 'Cor de destaque'),
     h('div', { class: 'accent__grid', role: 'radiogroup', 'aria-label': 'Cor de destaque' }, swatches),
     label,
     level || null,
+    reduce,
   );
 
   function paint() {

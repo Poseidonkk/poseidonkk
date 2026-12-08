@@ -163,6 +163,10 @@ html[data-motion='reduce'] .ring--ten { animation: none; box-shadow: 0 0 0 1px r
 .accent__level .accent__title { margin-bottom: 8px; }
 .accent__level.is-off { opacity: 0.5; }
 .accent__motion { margin-top: 12px; }
+.accent__reduce { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 14px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; cursor: pointer; font: inherit; font-size: 0.8125rem; font-weight: 500; color: var(--text-2); text-align: left; transition: color var(--dur-hover) var(--ease-out); }
+.accent__reduce:hover { color: var(--text); }
+.accent__reduce[aria-pressed='true'] .mini-switch { background: var(--accent); }
+.accent__reduce[aria-pressed='true'] .mini-switch::after { transform: translateX(12px); background: var(--accent-fg); }
 .accent__motion .accent__title { margin-bottom: 8px; }
 .mseg { display: flex; gap: 4px; padding: 3px; border-radius: var(--radius-pill); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
 .mseg button { flex: 1; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font: 500 0.75rem var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out); }
@@ -191,6 +195,7 @@ html[data-motion='reduce'] .ring--ten { animation: none; box-shadow: 0 0 0 1px r
   .accent__level { margin-top: 10px; padding-top: 8px; }
   .accent__level .accent__title { margin-bottom: 2px; }
   .accent__motion { margin-top: 8px; }
+  .accent__reduce { margin-top: 8px; padding-top: 8px; }
   .accent__motion .accent__title { margin-bottom: 4px; }
 }
 @media (max-height: 520px) { .accent__pop { padding: 10px 12px; } .accent__name { display: none; } }
