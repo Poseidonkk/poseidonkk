@@ -36,7 +36,9 @@ export function initScrollEffects() {
           io.unobserve(e.target);
         }
       },
-      { rootMargin: '0px 0px -8% 0px', threshold: 0.1 },
+      // threshold 0: aparece assim que a borda de cima da seção entra na tela. Com uma fração (ex.: 10%), seções muito altas
+      // (lista de desejos com dezenas de jogos no celular, ~6500px) ficavam invisíveis por centenas de pixels de rolagem.
+      { rootMargin: '0px 0px -6% 0px', threshold: 0 },
     );
     targets.forEach((t) => io.observe(t));
   } else {
