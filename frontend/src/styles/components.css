@@ -55,10 +55,13 @@
 
 .badge {
   position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: 6px; min-height: 1.75rem; padding: 0 10px;
-  border-radius: var(--radius-pill); background: var(--media-glass); color: var(--on-media); font-size: 0.75rem; font-weight: 600;
+  border-radius: var(--radius-pill); color: var(--on-media); font-size: 0.75rem; font-weight: 600;
+  /* Selo sobre a capa: fundo bem escuro + anel fino, para ler sobre qualquer arte (clara ou escura) */
+  background: rgba(6, 10, 18, 0.88); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 2px 10px rgba(0, 0, 0, 0.35);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
 .badge svg { flex: none; }
-.badge--full { left: 10px; top: 10px; color: var(--cyan); }
+.badge--full { left: 10px; top: 10px; color: #7be8ff; box-shadow: inset 0 0 0 1px rgba(92, 225, 255, 0.4), 0 2px 10px rgba(0, 0, 0, 0.35); }
 .badge--fav { right: 10px; top: 10px; width: 30px; height: 30px; padding: 0; justify-content: center; }
 
 .card__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
