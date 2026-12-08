@@ -64,33 +64,39 @@
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(60% 140% at 0% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
 }
-.strip__item { position: relative; padding: 26px 32px 28px; display: flex; flex-direction: column; gap: 14px; transition: background-color var(--dur-hover) var(--ease-out); }
+.strip__panel { grid-template-rows: auto auto; }
+/* Cada item ocupa as duas linhas do painel (subgrid): rótulos que quebram em duas linhas não empurram o número, todos ficam alinhados. */
+.strip__item {
+  position: relative; padding: 24px 20px 26px; text-align: center;
+  display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 14px; justify-items: center; align-items: start;
+  transition: background-color var(--dur-hover) var(--ease-out);
+}
 .strip__item + .strip__item::before { content: ''; position: absolute; left: 0; top: 24px; bottom: 24px; width: 1px; background: var(--line); }
 .strip__label {
-  order: -1; display: flex; align-items: center; gap: 10px;
-  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
+  order: -1; display: flex; flex-direction: column; align-items: center; gap: 10px; text-wrap: balance;
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; line-height: 1.35; color: var(--muted);
 }
-.strip__label::before { content: ''; width: 18px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--highlight)); flex: none; transition: width 240ms var(--ease-out); }
+.strip__label::before { content: ''; width: 22px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--highlight)); flex: none; transition: width 240ms var(--ease-out); }
 .strip__value {
+  align-self: end;
   font-family: var(--font-display); font-weight: 600; font-size: clamp(2.25rem, 4.2vw, 3.75rem); letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums;
   background: linear-gradient(180deg, var(--text) 35%, color-mix(in srgb, var(--accent) 55%, var(--text))); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 @media (hover: hover) and (pointer: fine) {
   .strip__item:hover { background-color: color-mix(in srgb, var(--accent) 5%, transparent); }
-  .strip__item:hover .strip__label::before { width: 28px; }
+  .strip__item:hover .strip__label::before { width: 36px; }
 }
 /* Entrada em sequência: cada item sobe um pouco depois do anterior. */
 html.js-reveal .strip .strip__item { opacity: 0; transform: translateY(10px); }
 html.js-reveal .strip.in .strip__item { opacity: 1; transform: none; transition: opacity 480ms var(--ease-out) calc(var(--si, 0) * 70ms + 120ms), transform 480ms var(--ease-out) calc(var(--si, 0) * 70ms + 120ms), background-color var(--dur-hover) var(--ease-out); }
 @media (max-width: 720px) {
   .strip { margin-top: 40px; }
-  .strip__panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .strip__item { padding: 20px 18px 22px; gap: 12px; }
+  .strip__panel { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 4), auto); }
+  .strip__item { padding: 20px 12px 22px; row-gap: 12px; }
   .strip__item + .strip__item::before { display: none; }
   .strip__item:nth-child(even)::before { content: ''; display: block; top: 18px; bottom: 18px; }
   .strip__item:nth-child(n+3)::after { content: ''; position: absolute; left: 18px; right: 18px; top: 0; height: 1px; background: var(--line); }
-  .strip__label { gap: 8px; font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.01em; text-transform: none; white-space: nowrap; }
-  .strip__label::before { width: 10px; }
+  .strip__label { font-size: 0.6875rem; letter-spacing: 0.1em; }
 }
 
 /* ---------- Jogando agora ---------- */
