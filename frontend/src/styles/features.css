@@ -317,13 +317,14 @@ html:has(dialog.modal[open]) .totop { opacity: 0; pointer-events: none; }
 .wish .games { margin-top: 8px; }
 .wish .card__media { filter: saturate(0.82); }
 .wish .card:hover .card__media, .wish .card:focus-visible .card__media { filter: none; }
-.badge--wish { left: 10px; top: 10px; color: var(--highlight); }
+.badge--wish { left: 10px; top: 10px; color: var(--cyan); } /* selo sobre a capa (fundo escuro em todos os temas): ciano fixo, não o --highlight do tema claro */
 .card[data-status='wishlist'] { --dot: #ff8fd0; }
 
 /* ---------- Estatísticas: linha do tempo ---------- */
 .panel--wide { grid-column: 1 / -1; }
 .tl { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.tl__col { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; padding: 6px 2px; border-radius: 12px; color: var(--text); }
+.tl__col { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; padding: 6px 2px; border: 0; border-radius: 12px; background: transparent; color: var(--text); font: inherit; cursor: pointer; transition: background-color var(--dur-hover) var(--ease-out); }
+.tl__col:active { transform: scale(0.97); }
 .tl__n { font: 700 0.9375rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .tl__bar { position: relative; display: block; width: min(44px, 70%); height: 120px; border-radius: 10px; background: var(--surface-2); overflow: hidden; }
 .tl__bar i { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--v) * 100%); min-height: 6px; border-radius: 10px; background: linear-gradient(to top, var(--accent), var(--cyan)); transform-origin: bottom; transition: filter 160ms; }
@@ -403,7 +404,9 @@ html.js-reveal .insights.in .tl__bar i { animation: tl-grow 640ms var(--ease-out
 
 /* ---------- Acessibilidade ---------- */
 /* Mesmo botão primário do site (como "Minha lista de desejos"), só que compacto. Ligado, vira "Retomar animações" em tom suave. */
-.footer__btn.btn { min-height: 0; padding: 8px 16px; font-size: 0.8125rem; box-shadow: 0 4px 16px var(--accent-glow); }
+/* Ação secundária do rodapé: contorno discreto (não compete com os botões primários do site). */
+.footer__btn.btn { min-height: 0; padding: 8px 16px; font-size: 0.8125rem; background: transparent; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+@media (hover: hover) and (pointer: fine) { .footer__btn.btn:hover { color: var(--text); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--highlight); } }
 .footer__btn.btn[aria-pressed='true'] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--highlight); }
 .footer__btn:focus-visible { outline: 2px solid var(--highlight); outline-offset: 3px; }
 /* Botão do rodapé "Reduzir animações" ligado: nada se mexe sozinho. */
@@ -651,6 +654,7 @@ html:not([data-comments='hide']) .card__x-d { display: none !important; }
 /* Rodapé no celular: links em 2 colunas (sem quebrar linha dentro do link) e o botão de animações na largura toda, abaixo. */
 @media (max-width: 720px) {
   .footer__in { flex-direction: column; align-items: stretch; gap: 16px; }
+  .footer__btn.btn { align-self: flex-start; }
   .footer__nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
   .footer__nav a { white-space: nowrap; }
   .footer__nav a[hidden] { display: none; }

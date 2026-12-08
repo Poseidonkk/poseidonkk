@@ -46,7 +46,7 @@
 .notice[hidden] { display: none; }
 
 /* ---------- Cabeçalho de seção (editorial) ---------- */
-.sec-eyebrow { display: flex; align-items: center; gap: 14px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--highlight); }
+.sec-eyebrow { white-space: nowrap; display: flex; align-items: center; gap: 14px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--highlight); }
 .sec-eyebrow::after { content: ''; flex: 0 1 72px; height: 1px; background: linear-gradient(90deg, var(--line-strong), transparent); }
 .sec-head { display: flex; flex-direction: column; gap: 10px; }
 .sec-head h2 { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.875rem, 3.6vw, 3rem); letter-spacing: -0.035em; line-height: 1; }
@@ -106,6 +106,7 @@ html.js-reveal .strip.in .strip__item { opacity: 1; transform: none; transition:
 .shelf__top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
 .shelf__nav { display: flex; gap: 8px; }
 .shelf__nav[hidden] { display: none; }
+@media (max-width: 720px) { .shelf__nav { gap: 6px; } .shelf__btn { width: 40px; height: 40px; } .shelf__top > :first-child { min-width: 0; } }
 .shelf__btn {
   width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--radius-pill);
   background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong);
@@ -170,11 +171,14 @@ html.js-reveal .strip.in .strip__item { opacity: 1; transform: none; transition:
 /* ---------- Estatísticas ---------- */
 .insights { margin-top: 128px; display: flex; flex-direction: column; gap: 32px; }
 .insights[hidden] { display: none; }
-.insights__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+/* Flex em vez de grade: a última linha incompleta se estica e ocupa toda a largura (sem buracos ao lado). */
+.insights__grid { display: flex; flex-wrap: wrap; gap: 16px; }
+.insights__grid > .panel { flex: 1 1 280px; min-width: 0; }
+.insights__grid > .panel--wide { flex-basis: 100%; }
 .panel { padding: 24px; border-radius: var(--radius-l); background: var(--surface); box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 16px; }
 .panel h3 { font-family: var(--font-display); font-weight: 600; font-size: 1rem; }
 .bars { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.bar { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 0.875rem; }
+.bar { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 0.9375rem; }
 .bar__track { grid-column: 1 / -1; height: 6px; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
 .bar__fill { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(var(--v)); border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--cyan)); }
 /* As barras crescem uma vez, quando o painel entra na tela. */
@@ -188,7 +192,7 @@ html.js-reveal .insights.in .panel:nth-child(4) { transition-delay: 210ms; }
 .bar__value { color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Linhas clicáveis (status e gêneros): mesmo visual, com resposta ao passar o mouse e ao tocar. */
-.bar--link { width: 100%; padding: 8px 10px; margin: -8px -10px; width: calc(100% + 20px); border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 180ms var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.bar--link { width: 100%; padding: 8px 10px; margin: -8px -10px; width: calc(100% + 20px); border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 0.9375rem; text-align: left; cursor: pointer; transition: background-color 180ms var(--ease-out), transform var(--dur-press) var(--ease-out); }
 .bar--link .bar__value::after { content: '\2192'; display: inline-block; margin-left: 8px; opacity: 0; transform: translateX(-4px); transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); color: var(--highlight); }
 .bar--link:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
 .bar--link:active { transform: scale(0.985); }
@@ -212,7 +216,7 @@ html.js-reveal .insights.in .bar__fill::after { animation: bar-sheen 5.6s ease-i
   33%, 100% { opacity: 0; transform: translateX(110%); }
 }
 .rank { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.rank a { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; margin-inline: -10px; border-radius: 10px; font-size: 0.875rem; }
+.rank a { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; margin-inline: -10px; border-radius: 10px; font-size: 0.9375rem; }
 .rank b { font-family: var(--font-display); font-weight: 600; color: var(--highlight); }
 @media (hover: hover) and (pointer: fine) { .rank a:hover { background: var(--surface-2); } }
 .big { font-family: var(--font-display); font-weight: 700; font-size: 2.5rem; letter-spacing: -0.03em; line-height: 1; }
