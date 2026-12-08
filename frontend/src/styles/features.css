@@ -318,7 +318,7 @@ html:has(dialog.modal[open]) .totop { opacity: 0; pointer-events: none; }
 /* Capas da lista de desejos levemente dessaturadas; o filtro vai só na imagem, para o selo "Desejo" não ficar apagado junto. */
 .wish .card__media :is(img, .art) { filter: saturate(0.82); transition: filter var(--dur-hover) var(--ease-out), transform 200ms var(--ease-out); }
 .wish .card:hover .card__media :is(img, .art), .wish .card:focus-visible .card__media :is(img, .art) { filter: none; }
-.badge--wish { left: 10px; top: 10px; color: #7be8ff; box-shadow: inset 0 0 0 1px rgba(92, 225, 255, 0.4), 0 2px 10px rgba(0, 0, 0, 0.35); } /* selo sobre a capa (fundo escuro em todos os temas): ciano fixo, não o --highlight do tema claro */
+.badge--wish { left: 10px; top: 10px; color: color-mix(in srgb, var(--media-accent, #5ce1ff) 82%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--media-accent, #5ce1ff) 45%, transparent), 0 2px 10px rgba(0, 0, 0, 0.35); } /* segue a cor de destaque escolhida, na versão clara (a capa é escura em qualquer tema) */ /* selo sobre a capa (fundo escuro em todos os temas): ciano fixo, não o --highlight do tema claro */
 .card[data-status='wishlist'] { --dot: var(--st-wish); }
 
 /* ---------- Estatísticas: linha do tempo ---------- */

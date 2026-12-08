@@ -45,6 +45,7 @@ function varsFor(p, theme) {
     '--accent-glow': rgba(accent, light ? 0.35 : 0.5),
     '--highlight': hi,
     '--cyan': light ? p.hiLight : p.hiDark,
+    '--media-accent': p.hiDark, // cor de destaque clara para selos sobre as capas (fundo escuro em qualquer tema)
     '--link': light ? p.hiLight : p.hiDark, // texto: precisa de contraste 4,5:1 sobre o fundo claro
     '--bg-glow': rgba(p.dark, light ? 0.1 : theme === 'amoled' ? 0.12 : 0.2),
     '--shadow-lift': light
