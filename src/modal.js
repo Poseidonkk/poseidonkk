@@ -74,11 +74,12 @@ function navButton(dir) {
 // Requisitos de sistema (PC): duas colunas, mínimos e recomendados. Some se o recurso estiver desligado no admin
 // ou se a Steam não publicou requisitos para o jogo.
 // Capturas de tela da Steam: imagem grande + faixa de miniaturas. Só aparece se o jogo tiver capturas e o recurso estiver ligado.
+const SHOT_W = matchMedia('(max-width: 720px), (pointer: coarse)').matches ? 960 : 1280;
 const shotThumb = (u) => u.replace('.1920x1080.', '.600x338.');
 function shotsBlock(g) {
   const list = Array.isArray(g.screenshots) ? g.screenshots : [];
   if (!featureOn('screenshots') || !list.length) return null;
-  let cur = 0;
+  let cur = 0, shotToken = 0;
   const big = h('img', { class: 'shots__img', alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
   const count = h('span', { class: 'shots__n', 'aria-live': 'polite' });
   const thumbs = list.map((u, i) =>
@@ -94,7 +95,7 @@ function shotsBlock(g) {
       if (idx === cur || ahead.has(idx)) continue;
       const im = new Image();
       im.referrerPolicy = 'no-referrer';
-      im.src = resized(list[idx], 1280);
+      im.src = resized(list[idx], SHOT_W);
       im.decode?.().catch(() => {});
       ahead.set(idx, im);
     }
@@ -103,11 +104,19 @@ function shotsBlock(g) {
     const n = (i + list.length) % list.length;
     if (n !== cur) dir = ((n - cur + list.length) % list.length) <= list.length / 2 ? 1 : -1; // sentido da navegação: pré-carrega "para frente" nele
     cur = n;
+    // Mostra já a miniatura (pequena, chega rápido) e troca pela captura grande quando ela terminar de carregar: o quadro nunca fica vazio.
+    const mine = ++shotToken;
+    const full = resized(list[cur], SHOT_W);
     big.classList.remove('is-in');
-    big.onerror = () => { big.onerror = null; big.src = list[cur]; };
-    // A captura atual tem prioridade: as duas seguintes só são pedidas depois que ela chega.
-    big.onload = () => { big.classList.add('is-in'); warmShots(); };
-    big.src = resized(list[cur], 1280);
+    big.onerror = null;
+    big.onload = () => { big.classList.add('is-in'); };
+    const tn = shotThumb(list[cur]);
+    if (tn !== list[cur]) big.src = tn; // sem miniatura própria, espera a captura grande
+    const hi = new Image();
+    hi.referrerPolicy = 'no-referrer';
+    hi.onload = () => { if (mine !== shotToken) return; big.src = full; warmShots(); };
+    hi.onerror = () => { if (mine === shotToken) big.src = list[cur]; };
+    hi.src = full;
     big.alt = `Captura de tela ${cur + 1} de ${list.length} de ${g.name}`;
     count.textContent = `${cur + 1} / ${list.length}`;
     thumbs.forEach((t, k) => { t.setAttribute('aria-current', String(k === cur)); });
@@ -320,8 +329,8 @@ export function warmGame(g) {
   if (!g || warmed.has(g.id)) return;
   const els = (LITE ? [img(heroSrc(g), heroOpts(g))] : [img(heroSrc(g), heroOpts(g)), img(g.cover_image || g.header_image, coverOpts(g))]).filter(Boolean);
   // Primeira captura de tela (a janela mostra ela em destaque).
-  const shot = !LITE && featureOn('screenshots') && Array.isArray(g.screenshots) ? g.screenshots[0] : null;
-  if (shot) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = resized(shot, 1280); els.push(im); }
+  const shot = featureOn('screenshots') && Array.isArray(g.screenshots) ? g.screenshots[0] : null;
+  if (shot) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = resized(shot, SHOT_W); els.push(im); }
   if (!LITE) els.forEach((im) => im.decode?.().catch(() => {}));
   warmed.set(g.id, els);
   if (warmed.size > WARM_MAX) warmed.delete(warmed.keys().next().value);

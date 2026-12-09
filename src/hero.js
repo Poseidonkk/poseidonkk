@@ -268,9 +268,17 @@ export function mountHero(root, games) {
       if (!title || !body) return;
       title.style.fontSize = '';
       let fs = parseFloat(getComputedStyle(title).fontSize);
-      for (let n = 0; n < 24 && body.offsetHeight > limit && fs > MIN_TITLE; n++) {
+      for (let n = 0; n < 24 && body.scrollHeight > limit + 1 && fs > MIN_TITLE; n++) { // scrollHeight: o corpo é esticado até a altura do cartão, então só o conteúdo que sobra conta
         fs = Math.max(MIN_TITLE, fs * 0.94);
         title.style.fontSize = `${fs.toFixed(1)}px`;
+      }
+      // Gêneros: só aparecem os que cabem em uma linha (nunca quebram para baixo).
+      const meta = slide.querySelector('.slide__meta');
+      if (meta) {
+        const pills = [...meta.querySelectorAll('.pill')];
+        pills.forEach((p) => p.classList.remove('is-cut'));
+        const max = meta.clientWidth;
+        pills.forEach((p, k) => { if (k > 0 && p.offsetLeft + p.offsetWidth > max) p.classList.add('is-cut'); });
       }
     });
   }

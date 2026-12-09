@@ -62,8 +62,9 @@
   transition-delay: calc(var(--k, 0) * 45ms + 70ms);
 }
 
-/* Padrão de posições: etiqueta presa ao topo; título, citação, nota/gêneros e botões empilhados rente à base. Assim cada elemento fica no mesmo lugar em todos os slides (só o título cresce para cima). */
-.slide__top { margin-bottom: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+/* Padrão de posições (igual ao destaque principal): etiqueta + número presos ao topo, título logo abaixo (cresce para baixo se quebrar linha);
+   citação, nota/gêneros e botões presos à base. Cada elemento fica no mesmo lugar em todos os slides. */
+.slide__top { display: flex; flex-wrap: nowrap; min-width: 0; align-items: center; gap: 8px 16px; }
 .slide__idx { font-size: 0.75rem; font-weight: 500; letter-spacing: 0.14em; color: var(--on-media-muted); font-variant-numeric: tabular-nums; opacity: 0.8; white-space: nowrap; }
 
 .eyebrow {
@@ -79,12 +80,14 @@
 }
 .slide__quote {
   max-width: 52ch; font-size: 1.125rem; line-height: 1.55; color: var(--on-media-muted);
-  min-height: calc(var(--ql, 3) * 1.55em);
+  min-height: calc(var(--ql, 3) * 1.55em); margin-top: auto;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
-.slide__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.slide__meta { display: flex; flex-wrap: nowrap; overflow: hidden; min-height: 2.25rem; align-items: center; gap: 12px; }
 .slide__rating { font-family: var(--font-display); font-weight: 700; font-size: 3rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .slide__rating small { font-size: 1rem; font-weight: 500; color: var(--on-media-muted); letter-spacing: 0; }
+.slide__meta .pill { white-space: nowrap; flex: 0 0 auto; }
+.slide__meta .pill.is-cut { display: none; }
 .pill { padding: 6px 12px; border-radius: var(--radius-pill); font-size: 0.8125rem; background: rgba(255, 255, 255, 0.09); color: var(--on-media); }
 .slide__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
 
@@ -151,10 +154,8 @@
   .slide__quote { --ql: 2; font-size: 0.875rem; line-height: 1.45; -webkit-line-clamp: 2; min-height: calc(2 * 1.45em); }
   .slide__rating { font-size: 1.75rem; }
   /* Uma linha só (cabe nota + gêneros); o excedente é cortado, não quebra para a linha de baixo e empurra o resto. */
-  .slide__meta { flex-wrap: nowrap; overflow: hidden; min-height: 2.25rem; }
   .slide__meta .pill { white-space: nowrap; flex: 0 0 auto; }
   .slide__meta .slide__rating { flex: 0 0 auto; white-space: nowrap; }
-  .slide__top { flex-wrap: nowrap; min-width: 0; }
   .slide__top .eyebrow { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 1.6; }
   .slide__top .slide__idx { flex: 0 0 auto; }
   .slide__title { font-size: clamp(1.875rem, 9vw, 2.625rem); }
