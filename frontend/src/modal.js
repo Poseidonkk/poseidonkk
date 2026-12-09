@@ -205,6 +205,19 @@ function dragStrip(strip) {
   const up = () => { if (!down) return; down = false; suppress = moved; if (moved) strip.classList.remove('is-drag'); moved = false; };
   strip.addEventListener('pointerup', up);
   strip.addEventListener('pointercancel', up);
+  // Roda do mouse: o giro vertical rola a faixa de lado. Quando ela já chegou ao fim naquele sentido, a roda volta a rolar a janela.
+  let wheelT = 0;
+  strip.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaX) >= Math.abs(e.deltaY) || e.ctrlKey) return; // gesto horizontal (touchpad) já rola sozinho; ctrl = zoom
+    const max = strip.scrollWidth - strip.clientWidth;
+    if (max <= 0 || (e.deltaY < 0 && strip.scrollLeft <= 0) || (e.deltaY > 0 && strip.scrollLeft >= max - 1)) return;
+    e.preventDefault();
+    const px = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaMode === 2 ? e.deltaY * strip.clientWidth : e.deltaY;
+    strip.classList.add('is-wheel'); // sem "ímã" enquanto a roda gira
+    strip.scrollLeft += px;
+    clearTimeout(wheelT);
+    wheelT = setTimeout(() => strip.classList.remove('is-wheel'), 140);
+  }, { passive: false });
   strip.addEventListener('click', (e) => { if (suppress) { suppress = false; e.preventDefault(); e.stopPropagation(); } }, true);
 }
 

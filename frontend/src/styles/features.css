@@ -385,7 +385,7 @@ html.js-reveal .insights.in .tl__bar i { animation: tl-grow 640ms var(--ease-out
 .shots__stage { touch-action: pan-y; }
 .shots__img { will-change: transform; }
 @media (hover: hover) and (pointer: fine) { .shots__stage, .shots__strip { cursor: grab; } .shots__stage.is-drag, .shots__strip.is-drag { cursor: grabbing; } .shots__stage button { cursor: pointer; } }
-.shots__strip.is-drag { scroll-snap-type: none; scroll-behavior: auto; }
+.shots__strip.is-wheel, .shots__strip.is-drag { scroll-snap-type: none; scroll-behavior: auto; }
 .shots__strip.is-drag .shots__thumb { pointer-events: none; }
 .shots__stage:fullscreen { border-radius: 0; background: #000; }
 .shots__img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 240ms var(--ease-out); }
