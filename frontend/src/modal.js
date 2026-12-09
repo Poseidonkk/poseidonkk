@@ -84,7 +84,7 @@ function shotsBlock(g) {
   const count = h('span', { class: 'shots__n', 'aria-live': 'polite' });
   const thumbs = list.map((u, i) =>
     h('button', { type: 'button', class: 'shots__thumb', 'aria-label': `Ver captura ${i + 1} de ${list.length}`, onclick: () => pick(i) },
-      img(shotThumb(u), { fallbacks: [u], w: 240 })));
+      img(shotThumb(u), { fallbacks: [u], w: 240, eager: i < 8 }))); // eager: a faixa fica no fim da janela e, em "lazy", só começava a baixar quando se rolava até ela
   const strip = list.length > 1 ? h('div', { class: 'shots__strip' }, thumbs) : null;
   // Capturas já pedidas (guardadas para o navegador não descartar): a troca de uma captura para a próxima é instantânea.
   const ahead = new Map();

@@ -263,15 +263,32 @@ export function mountHero(root, games) {
   function fit() {
     const limit = parseFloat(getComputedStyle(stage).minHeight) || 0;
     if (!limit) return;
+    // Um único tamanho de título para todos os slides: o maior em que o slide mais "apertado" ainda cabe na altura do cartão.
+    // (Antes cada título encolhia por conta própria e os slides ficavam com fontes bem diferentes entre si.)
+    slides.forEach((slide) => { const t = slide.querySelector('.slide__title'); if (t) t.style.fontSize = ''; });
+    let size = Infinity;
     slides.forEach((slide) => {
       const title = slide.querySelector('.slide__title'), body = slide.querySelector('.slide__body');
       if (!title || !body) return;
-      title.style.fontSize = '';
       let fs = parseFloat(getComputedStyle(title).fontSize);
-      for (let n = 0; n < 24 && body.scrollHeight > limit + 1 && fs > MIN_TITLE; n++) { // scrollHeight: o corpo é esticado até a altura do cartão, então só o conteúdo que sobra conta
-        fs = Math.max(MIN_TITLE, fs * 0.94);
+      // Altura própria do conteúdo (soma dos blocos + espaçamentos). Não dá para medir pelo layout: os slides dividem a mesma célula,
+      // então o corpo de cada um é esticado até o mais alto e a posição dos botões não diz quanto o conteúdo realmente ocupa.
+      const cs = getComputedStyle(body);
+      const need = () => {
+        const kids = [...body.children];
+        return (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.rowGap) || 0) * (kids.length - 1)
+          + kids.reduce((n, el) => n + el.offsetHeight, 0);
+      };
+      for (let n = 0; n < 40 && need() > limit - 2 && fs > MIN_TITLE; n++) {
+        fs = Math.max(MIN_TITLE, fs * 0.96);
         title.style.fontSize = `${fs.toFixed(1)}px`;
       }
+      size = Math.min(size, fs);
+      title.style.fontSize = '';
+    });
+    slides.forEach((slide) => {
+      const title = slide.querySelector('.slide__title');
+      if (title && Number.isFinite(size)) title.style.fontSize = `${size.toFixed(1)}px`;
       // Gêneros: só aparecem os que cabem em uma linha (nunca quebram para baixo).
       const meta = slide.querySelector('.slide__meta');
       if (meta) {
