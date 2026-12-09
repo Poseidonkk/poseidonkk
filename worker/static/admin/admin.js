@@ -510,7 +510,7 @@ async function renderGamesTab(body) {
 const NETWORK_LABELS = {
   youtube: 'YouTube', twitch: 'Twitch', kick: 'Kick', instagram: 'Instagram', tiktok: 'TikTok', x: 'X (Twitter)',
   facebook: 'Facebook', threads: 'Threads', bluesky: 'Bluesky', discord: 'Discord', telegram: 'Telegram',
-  steam: 'Steam', github: 'GitHub', reddit: 'Reddit', spotify: 'Spotify', linkedin: 'LinkedIn', website: 'Site / outro',
+  steam: 'Steam', github: 'GitHub', reddit: 'Reddit', spotify: 'Spotify', linkedin: 'LinkedIn', email: 'E-mail', website: 'Site / outro',
 };
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
@@ -545,7 +545,7 @@ async function renderSocialsTab(body) {
             h('span', { class: 'link__pos', title: 'Arraste para reordenar', onpointerdown: (e) => { e.currentTarget.closest('.link').draggable = true; } }, String(i + 1)),
             h('button', { type: 'button', class: 'move', 'aria-label': `Descer ${NETWORK_LABELS[item.network]}`, title: 'Descer', disabled: i === draft.length - 1, onclick: () => move(i, i + 1) }, '↓')),
           h('span', { class: 'link__net' }, NETWORK_LABELS[item.network] || item.network),
-          h('input', { class: 'input', type: 'url', placeholder: 'https://…', 'aria-label': `Endereço (${NETWORK_LABELS[item.network]})`, value: item.url, oninput: (e) => { item.url = e.target.value; } }),
+          h('input', { class: 'input', type: item.network === 'email' ? 'text' : 'url', inputmode: item.network === 'email' ? 'email' : 'url', placeholder: item.network === 'email' ? 'contato@exemplo.com' : 'https://…', 'aria-label': `Endereço (${NETWORK_LABELS[item.network]})`, value: item.network === 'email' ? String(item.url || '').replace(/^mailto:/i, '') : item.url, oninput: (e) => { item.url = e.target.value; } }),
           h('input', { class: 'input', type: 'text', maxlength: 40, placeholder: 'Nome (opcional), ex.: Canal de cortes', 'aria-label': 'Nome do link', value: item.label || '', oninput: (e) => { item.label = e.target.value; } }),
           h('button', { type: 'button', class: 'btn btn--quiet btn--ghost-danger', 'aria-label': `Remover ${NETWORK_LABELS[item.network]}`, onclick: () => { draft.splice(i, 1); draw(); } }, 'Remover'))),
     );

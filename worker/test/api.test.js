@@ -644,3 +644,16 @@ test('intensidade do fundo e tempo do seletor: limites e padrões', async () => 
     assert.equal(res.status, 400, JSON.stringify(bad));
   }
 });
+
+test('redes sociais: e-mail vira mailto: e rejeita endereço inválido', async () => {
+  let res = await call('/api/admin/settings', { method: 'PUT', body: { socials: [{ network: 'email', url: ' contato@exemplo.com ' }] }, auth: true });
+  assert.equal(res.status, 200);
+  const pub = await (await call('/api/settings')).json();
+  assert.equal(pub.socials[0].url, 'mailto:contato@exemplo.com');
+  res = await call('/api/admin/settings', { method: 'PUT', body: { socials: [{ network: 'email', url: 'mailto:outro@exemplo.com' }] }, auth: true });
+  assert.equal(res.status, 200);
+  for (const bad of ['sem-arroba', 'a@b', 'https://exemplo.com', 'x@y.com, z@w.com', '<a@b.com>']) {
+    res = await call('/api/admin/settings', { method: 'PUT', body: { socials: [{ network: 'email', url: bad }] }, auth: true });
+    assert.equal(res.status, 400, bad);
+  }
+});

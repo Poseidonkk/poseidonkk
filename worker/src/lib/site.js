@@ -7,7 +7,7 @@ import { getGame } from './games.js';
 // Redes aceitas. "website" serve para qualquer outro endereço (site, blog, loja...).
 export const NETWORKS = [
   'youtube', 'twitch', 'kick', 'instagram', 'tiktok', 'x', 'facebook', 'threads', 'bluesky',
-  'discord', 'telegram', 'steam', 'github', 'reddit', 'spotify', 'linkedin', 'website',
+  'discord', 'telegram', 'steam', 'github', 'reddit', 'spotify', 'linkedin', 'email', 'website',
 ];
 
 // Cada recurso é uma chave ligada/desligada no painel (aba Recursos). Tudo começa ligado.
@@ -50,6 +50,12 @@ function cleanUrl(v) {
   }
 }
 
+// E-mail: aceita "nome@dominio.com" (ou "mailto:nome@dominio.com") e guarda sempre como mailto:.
+function cleanEmail(v) {
+  const s = String(v ?? '').trim().replace(/^mailto:/i, '');
+  return s.length <= 254 && /^[^\s@<>\"',;:()\[\]\\]+@[^\s@<>\"',;:()\[\]\\]+\.[^\s@<>\"',;:()\[\]\\]{2,}$/.test(s) ? `mailto:${s}` : null;
+}
+
 export function validateSettings(b) {
   const errors = [];
   const socials = [];
@@ -59,8 +65,9 @@ export function validateSettings(b) {
   list.slice(0, MAX_SOCIALS).forEach((s, i) => {
     if (!s || typeof s !== 'object') return errors.push(`Link ${i + 1} inválido.`);
     if (!NETWORKS.includes(s.network)) return errors.push(`Link ${i + 1}: rede desconhecida.`);
-    const url = cleanUrl(s.url);
-    if (!url) return errors.push(`Link ${i + 1}: use um endereço completo começando com https://`);
+    const isMail = s.network === 'email';
+    const url = isMail ? cleanEmail(s.url) : cleanUrl(s.url);
+    if (!url) return errors.push(isMail ? `Link ${i + 1}: digite um e-mail válido, ex.: contato@exemplo.com` : `Link ${i + 1}: use um endereço completo começando com https://`);
     const label = String(s.label ?? '').trim();
     if (label.length > 40) return errors.push(`Link ${i + 1}: o nome passa de 40 caracteres.`);
     socials.push({ network: s.network, url, label });

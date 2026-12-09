@@ -20,13 +20,14 @@ const GLYPHS = {
   reddit: '<ellipse cx="12" cy="14" rx="7.5" ry="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9.5" cy="13.5" r="1.2"/><circle cx="14.5" cy="13.5" r="1.2"/><path d="M10 16.500c1.2.7 2.8.7 4 0M12 9l1-4 4 1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   spotify: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.5 9.800c3.2-1 6.5-.7 9 .8M8 12.800c2.6-.7 5-.5 7.3.8M8.6 15.600c2-.5 3.8-.3 5.6.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   linkedin: '<rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10.500V16M8 7.800v.1M11.5 16v-5.500M11.5 12.500c0-1.3 1-2.2 2.3-2.2 1.4 0 2.2.9 2.2 2.400V16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  email: '<rect x="3" y="5.5" width="18" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 8l8 5.500L20 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   website: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9S14.5 18.4 12 21c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
 };
 
 const NAMES = {
   youtube: 'YouTube', twitch: 'Twitch', kick: 'Kick', instagram: 'Instagram', tiktok: 'TikTok', x: 'X', facebook: 'Facebook',
   threads: 'Threads', bluesky: 'Bluesky', discord: 'Discord', telegram: 'Telegram', steam: 'Steam', github: 'GitHub',
-  reddit: 'Reddit', spotify: 'Spotify', linkedin: 'LinkedIn', website: 'Site',
+  reddit: 'Reddit', spotify: 'Spotify', linkedin: 'LinkedIn', email: 'E-mail', website: 'Site',
 };
 
 function glyph(network) {
@@ -37,15 +38,17 @@ function glyph(network) {
 
 export function renderSocials(roots, socials) {
   const targets = [].concat(roots).filter(Boolean);
-  const list = (Array.isArray(socials) ? socials : []).filter((s) => s && GLYPHS[s.network] && /^https?:\/\//i.test(s.url || ''));
+  const list = (Array.isArray(socials) ? socials : []).filter((s) => s && GLYPHS[s.network] && (s.network === 'email' ? /^mailto:[^\s@]+@[^\s@]+$/i : /^https?:\/\//i).test(s.url || ''));
   // Atalhos "Redes" (cabeçalho, menu do celular) e a faixa do topo só existem se houver links.
   document.querySelectorAll('[data-needs-socials]').forEach((el) => { el.hidden = list.length === 0; });
   const sameCount = {};
   for (const s of list) sameCount[s.network] = (sameCount[s.network] || 0) + 1;
   const make = () => list.map((s) => {
     const name = s.label || NAMES[s.network];
-    const title = sameCount[s.network] > 1 && !s.label ? `${name} (${new URL(s.url).pathname.replace(/\/$/, '') || new URL(s.url).host})` : name;
-    return h('a', { class: 'social', href: s.url, target: '_blank', rel: 'noopener noreferrer me', 'aria-label': title, title }, glyph(s.network), s.label && h('span', null, s.label));
+    const mail = s.network === 'email';
+    const title = mail ? (s.label ? name : `E-mail (${s.url.replace(/^mailto:/i, '')})`)
+      : sameCount[s.network] > 1 && !s.label ? `${name} (${new URL(s.url).pathname.replace(/\/$/, '') || new URL(s.url).host})` : name;
+    return h('a', { class: 'social', href: s.url, ...(mail ? {} : { target: '_blank', rel: 'noopener noreferrer me' }), 'aria-label': title, title }, glyph(s.network), s.label && h('span', null, s.label));
   });
   for (const root of targets) {
     root.replaceChildren(...make());
