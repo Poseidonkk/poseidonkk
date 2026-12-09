@@ -80,18 +80,18 @@ function shotsBlock(g) {
   const list = Array.isArray(g.screenshots) ? g.screenshots : [];
   if (!featureOn('screenshots') || !list.length) return null;
   let cur = 0, shotToken = 0;
-  const big = h('img', { class: 'shots__img', alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
+  const big = h('img', { class: 'shots__img', alt: '', draggable: 'false', decoding: 'async', referrerpolicy: 'no-referrer' });
   const count = h('span', { class: 'shots__n', 'aria-live': 'polite' });
   const thumbs = list.map((u, i) =>
-    h('button', { type: 'button', class: 'shots__thumb', 'aria-label': `Ver captura ${i + 1} de ${list.length}`, onclick: () => pick(i) },
+    h('button', { type: 'button', class: 'shots__thumb', draggable: 'false', 'aria-label': `Ver captura ${i + 1} de ${list.length}`, onclick: () => pick(i) },
       img(shotThumb(u), { fallbacks: [u], w: 240, eager: i < 8 }))); // eager: a faixa fica no fim da janela e, em "lazy", só começava a baixar quando se rolava até ela
   const strip = list.length > 1 ? h('div', { class: 'shots__strip' }, thumbs) : null;
   // Capturas já pedidas (guardadas para o navegador não descartar): a troca de uma captura para a próxima é instantânea.
   const ahead = new Map();
   let dir = 1;
   function warmShots() {
-    for (let k = 1; k <= 2; k++) {
-      const idx = (cur + dir * k + list.length * 2) % list.length;
+    for (const k of [dir, -dir, 2 * dir]) { // a próxima, a anterior (o arrasto pode ir para qualquer lado) e a seguinte
+      const idx = (cur + k + list.length * 3) % list.length;
       if (idx === cur || ahead.has(idx)) continue;
       const im = new Image();
       im.referrerPolicy = 'no-referrer';
@@ -128,7 +128,7 @@ function shotsBlock(g) {
     list.length > 1 && h('button', { type: 'button', class: 'shots__nav shots__nav--next', 'aria-label': 'Próxima captura', onclick: () => pick(cur + 1) }, icon('chev-r', 18)),
     count,
     document.fullscreenEnabled && h('button', { type: 'button', class: 'shots__full', 'aria-label': 'Ver em tela cheia', onclick: () => (document.fullscreenElement ? document.exitFullscreen() : fig.requestFullscreen?.()) }, icon('expand', 16)));
-  const box = h('section', { class: 'shots', 'data-no-swipe': '', 'aria-label': 'Capturas de tela' }, h('h3', null, 'Capturas de tela'), fig,
+  const box = h('section', { class: 'shots', ondragstart: (e) => e.preventDefault(), 'data-no-swipe': '', 'aria-label': 'Capturas de tela' }, h('h3', null, 'Capturas de tela'), fig,
     strip);
   // Setas só trocam a captura aqui dentro (não passam para a navegação entre jogos).
   box.addEventListener('keydown', (e) => {
@@ -137,7 +137,75 @@ function shotsBlock(g) {
     pick(cur + (e.key === 'ArrowRight' ? 1 : -1));
   });
   pick(0);
+  if (list.length > 1) { swipeStage(fig, big, (step) => pick(cur + step)); if (strip) dragStrip(strip); }
   return box;
+}
+
+// Arrastar a captura grande de lado a lado (mouse, dedo ou caneta): a imagem acompanha o dedo e, se o gesto for longo ou rápido o bastante, troca.
+// Vertical continua rolando a janela (touch-action: pan-y). Só `transform` é animado, no máximo uma vez por quadro.
+function swipeStage(fig, big, step) {
+  let id = null, sx = 0, sy = 0, dx = 0, t0 = 0, mode = null, raf = 0;
+  const paint = () => { raf = 0; big.style.transform = `translate3d(${dx}px, 0, 0)`; };
+  const reset = () => { cancelAnimationFrame(raf); raf = 0; id = null; mode = null; };
+  fig.addEventListener('pointerdown', (e) => {
+    if (id != null || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('button')) return;
+    id = e.pointerId; sx = e.clientX; sy = e.clientY; dx = 0; mode = null; t0 = performance.now();
+  });
+  fig.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return;
+    const mx = e.clientX - sx, my = e.clientY - sy;
+    if (!mode) {
+      if (Math.abs(mx) < 6 && Math.abs(my) < 6) return;
+      if (Math.abs(my) > Math.abs(mx)) return reset(); // gesto vertical: deixa a janela rolar
+      mode = 'x';
+      try { fig.setPointerCapture(id); } catch {}
+      big.style.transition = 'none';
+      fig.classList.add('is-drag');
+    }
+    dx = mx;
+    if (!raf) raf = requestAnimationFrame(paint);
+  });
+  const end = (e, cancelled) => {
+    if (e.pointerId !== id) return;
+    const was = mode === 'x';
+    const v = dx / Math.max(1, performance.now() - t0); // px/ms
+    const far = Math.abs(dx) > fig.clientWidth * 0.18 || (Math.abs(v) > 0.4 && Math.abs(dx) > 24);
+    const from = dx;
+    reset();
+    if (!was) return;
+    fig.classList.remove('is-drag');
+    cancelAnimationFrame(raf);
+    if (far && !cancelled) {
+      big.style.transition = ''; big.style.transform = '';
+      step(from < 0 ? 1 : -1);
+      if (!prefersReducedMotion()) big.animate([{ transform: `translate3d(${from < 0 ? 56 : -56}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }], { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    } else {
+      big.style.transition = 'transform 240ms cubic-bezier(0.23, 1, 0.32, 1)'; // volta ao lugar
+      big.style.transform = '';
+      setTimeout(() => { big.style.transition = ''; }, 260);
+    }
+  };
+  fig.addEventListener('pointerup', (e) => end(e, false));
+  fig.addEventListener('pointercancel', (e) => end(e, true));
+}
+
+// Faixa de miniaturas: o dedo já rola sozinho; com o mouse, clicar e arrastar também rola (e o arrasto não conta como clique).
+function dragStrip(strip) {
+  let down = false, moved = false, sx = 0, sl = 0, suppress = false;
+  strip.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    down = true; moved = false; suppress = false; sx = e.clientX; sl = strip.scrollLeft;
+  });
+  strip.addEventListener('pointermove', (e) => {
+    if (!down) return;
+    const d = e.clientX - sx;
+    if (!moved && Math.abs(d) > 5) { moved = true; strip.classList.add('is-drag'); try { strip.setPointerCapture(e.pointerId); } catch {} }
+    if (moved) strip.scrollLeft = sl - d;
+  });
+  const up = () => { if (!down) return; down = false; suppress = moved; if (moved) strip.classList.remove('is-drag'); moved = false; };
+  strip.addEventListener('pointerup', up);
+  strip.addEventListener('pointercancel', up);
+  strip.addEventListener('click', (e) => { if (suppress) { suppress = false; e.preventDefault(); e.stopPropagation(); } }, true);
 }
 
 // Resenha longa (opcional): parágrafos separados por linha em branco.
