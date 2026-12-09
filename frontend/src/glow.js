@@ -165,6 +165,17 @@ async function paint(g) {
   const mine = ++token;
   const [a, b] = await colorsOf(g);
   if (mine !== token) return; // chegou outro destaque enquanto lia as cores
+  // Telas de toque: a cor não "escorre" (animar --glow-a/--glow-b repinta os dois degradês grandes a cada quadro por 1 s).
+  // O fundo apaga rápido, troca a cor e volta (só opacidade, que roda na GPU).
+  if (coarse() && root.classList.contains('has-glow') && layer.style.getPropertyValue('--glow-a')) {
+    layer.classList.add('is-swap');
+    await new Promise((r) => setTimeout(r, 240));
+    if (mine !== token) return;
+    layer.style.setProperty('--glow-a', a);
+    layer.style.setProperty('--glow-b', b);
+    requestAnimationFrame(() => layer.classList.remove('is-swap'));
+    return;
+  }
   layer.style.setProperty('--glow-a', a);
   layer.style.setProperty('--glow-b', b);
   root.classList.toggle('has-glow', wanted());

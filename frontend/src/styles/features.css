@@ -456,6 +456,8 @@ html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-mo
   --pulse-dim: 0.5;     /* opacidade no ponto mais fraco (1 = não varia); nunca chega a apagar */
 }
 /* Duas camadas independentes, uma por região de cor, maiores que a tela (inset negativo) para poderem se mexer sem mostrar borda. */
+.page-glow.is-swap { transition: opacity 240ms var(--ease-out); }
+html.has-glow .page-glow.is-swap { opacity: 0; }
 .page-glow > i { position: absolute; inset: -12%; display: block; will-change: transform, opacity; }
 .page-glow__a {
   transform-origin: calc(var(--gx0) + var(--gw) * 0.10) 3.2%;

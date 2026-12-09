@@ -52,7 +52,8 @@ function buildSlide({ game: g, featured, rank }, i, total) {
         : h('span', { class: 'eyebrow' }, rank ? `Top ${rank} · mais bem avaliados` : 'Destaque'),
       total > 1 && h('span', { class: 'slide__idx', 'aria-hidden': 'true' }, idx)),
     h('h2', { class: 'slide__title' }, g.name),
-    g.comment && h('p', { class: 'slide__quote' }, `“${excerpt(g.comment, 220)}”`),
+    // Sempre presente (vazio quando não há comentário) para reservar o mesmo espaço e manter nota, gêneros e botões na mesma posição em todos os slides.
+    g.comment ? h('p', { class: 'slide__quote' }, `“${excerpt(g.comment, 220)}”`) : h('p', { class: 'slide__quote is-empty', 'aria-hidden': 'true' }),
     h('div', { class: 'slide__meta' },
       g.rating != null && h('span', { class: 'slide__rating' }, fmtRating(g.rating), h('small', null, ' /10')),
       ...g.genres.slice(0, 3).map((name) => h('span', { class: 'pill' }, name)),
@@ -212,7 +213,12 @@ export function mountHero(root, games) {
   if (multiple) {
     const THRESHOLD = 8; // pixels até começar a contar como arrasto
     const SWIPE = 60; // pixels para trocar de slide
-    let startX = 0, startY = 0, dx = 0, id = null, active = false, moved = false;
+    let startX = 0, startY = 0, dx = 0, id = null, active = false, moved = false, dragFrame = 0;
+    // O deslocamento vai direto no texto do slide ativo, no máximo uma vez por quadro. Antes era uma variável CSS no palco inteiro
+    // (herdada por todos os slides), o que refazia o cálculo de estilo de tudo a cada movimento do dedo.
+    const body = () => slides[index].querySelector('.slide__body');
+    const paintDrag = () => { dragFrame = 0; const b = body(); if (b) b.style.transform = `translate3d(${(dx * 0.3).toFixed(1)}px, 0, 0)`; };
+    const clearDrag = () => { cancelAnimationFrame(dragFrame); dragFrame = 0; slides.forEach((s) => s.querySelector('.slide__body')?.style.removeProperty('transform')); };
     stage.addEventListener('pointerdown', (e) => {
       if ((e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('.hero__pager')) return;
       id = e.pointerId; startX = e.clientX; startY = e.clientY; dx = 0; active = true; moved = false;
@@ -227,14 +233,14 @@ export function mountHero(root, games) {
         stage.classList.add('is-dragging');
         updateHold();
       }
-      stage.style.setProperty('--dx', dx.toFixed(0));
+      if (!dragFrame) dragFrame = requestAnimationFrame(paintDrag);
     });
     const finish = (e) => {
       if (!active || e.pointerId !== id) return;
       active = false;
       if (!moved) return;
       stage.classList.remove('is-dragging');
-      stage.style.setProperty('--dx', 0);
+      clearDrag();
       dragging = false;
       if (e.type === 'pointerup' && Math.abs(dx) >= SWIPE) go(index + (dx < 0 ? 1 : -1));
       updateHold();
@@ -262,9 +268,17 @@ export function mountHero(root, games) {
       if (!title || !body) return;
       title.style.fontSize = '';
       let fs = parseFloat(getComputedStyle(title).fontSize);
-      for (let n = 0; n < 24 && body.offsetHeight > limit && fs > MIN_TITLE; n++) {
+      for (let n = 0; n < 24 && body.scrollHeight > limit + 1 && fs > MIN_TITLE; n++) { // scrollHeight: o corpo é esticado até a altura do cartão, então só o conteúdo que sobra conta
         fs = Math.max(MIN_TITLE, fs * 0.94);
         title.style.fontSize = `${fs.toFixed(1)}px`;
+      }
+      // Gêneros: só aparecem os que cabem em uma linha (nunca quebram para baixo).
+      const meta = slide.querySelector('.slide__meta');
+      if (meta) {
+        const pills = [...meta.querySelectorAll('.pill')];
+        pills.forEach((p) => p.classList.remove('is-cut'));
+        const max = meta.clientWidth;
+        pills.forEach((p, k) => { if (k > 0 && p.offsetLeft + p.offsetWidth > max) p.classList.add('is-cut'); });
       }
     });
   }

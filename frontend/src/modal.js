@@ -74,11 +74,12 @@ function navButton(dir) {
 // Requisitos de sistema (PC): duas colunas, mínimos e recomendados. Some se o recurso estiver desligado no admin
 // ou se a Steam não publicou requisitos para o jogo.
 // Capturas de tela da Steam: imagem grande + faixa de miniaturas. Só aparece se o jogo tiver capturas e o recurso estiver ligado.
+const SHOT_W = matchMedia('(max-width: 720px), (pointer: coarse)').matches ? 960 : 1280;
 const shotThumb = (u) => u.replace('.1920x1080.', '.600x338.');
 function shotsBlock(g) {
   const list = Array.isArray(g.screenshots) ? g.screenshots : [];
   if (!featureOn('screenshots') || !list.length) return null;
-  let cur = 0;
+  let cur = 0, shotToken = 0;
   const big = h('img', { class: 'shots__img', alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
   const count = h('span', { class: 'shots__n', 'aria-live': 'polite' });
   const thumbs = list.map((u, i) =>
@@ -94,7 +95,7 @@ function shotsBlock(g) {
       if (idx === cur || ahead.has(idx)) continue;
       const im = new Image();
       im.referrerPolicy = 'no-referrer';
-      im.src = resized(list[idx], 1280);
+      im.src = resized(list[idx], SHOT_W);
       im.decode?.().catch(() => {});
       ahead.set(idx, im);
     }
@@ -103,11 +104,19 @@ function shotsBlock(g) {
     const n = (i + list.length) % list.length;
     if (n !== cur) dir = ((n - cur + list.length) % list.length) <= list.length / 2 ? 1 : -1; // sentido da navegação: pré-carrega "para frente" nele
     cur = n;
+    // Mostra já a miniatura (pequena, chega rápido) e troca pela captura grande quando ela terminar de carregar: o quadro nunca fica vazio.
+    const mine = ++shotToken;
+    const full = resized(list[cur], SHOT_W);
     big.classList.remove('is-in');
-    big.onerror = () => { big.onerror = null; big.src = list[cur]; };
-    // A captura atual tem prioridade: as duas seguintes só são pedidas depois que ela chega.
-    big.onload = () => { big.classList.add('is-in'); warmShots(); };
-    big.src = resized(list[cur], 1280);
+    big.onerror = null;
+    big.onload = () => { big.classList.add('is-in'); };
+    const tn = shotThumb(list[cur]);
+    if (tn !== list[cur]) big.src = tn; // sem miniatura própria, espera a captura grande
+    const hi = new Image();
+    hi.referrerPolicy = 'no-referrer';
+    hi.onload = () => { if (mine !== shotToken) return; big.src = full; warmShots(); };
+    hi.onerror = () => { if (mine === shotToken) big.src = list[cur]; };
+    hi.src = full;
     big.alt = `Captura de tela ${cur + 1} de ${list.length} de ${g.name}`;
     count.textContent = `${cur + 1} / ${list.length}`;
     thumbs.forEach((t, k) => { t.setAttribute('aria-current', String(k === cur)); });
@@ -231,6 +240,32 @@ function buildContent(g) {
   ];
 }
 
+// ---------- Página parada atrás da janela ----------
+// Com o modal aberto (e ao fechar) a página de trás não pode se mover: o navegador pode rolar sozinho ao restaurar o histórico,
+// devolver o foco ao botão/card de origem ou trocar a rolagem do documento. Guardamos a posição e a devolvemos se algo mexer nela.
+let pinY = null;
+const onPinScroll = () => { if (pinY != null && Math.abs(window.scrollY - pinY) > 1) window.scrollTo({ top: pinY, behavior: 'instant' }); };
+function pinPage() {
+  if (pinY != null) return;
+  pinY = window.scrollY;
+  try { history.scrollRestoration = 'manual'; } catch { /* sem suporte */ }
+  window.addEventListener('scroll', onPinScroll, { passive: true });
+}
+function unpinPage() {
+  if (pinY == null) return;
+  const y = pinY;
+  pinY = null;
+  window.removeEventListener('scroll', onPinScroll);
+  try { history.scrollRestoration = 'auto'; } catch { /* sem suporte */ }
+  // Depois de fechar, o foco volta ao card e o histórico recua: confere por alguns quadros que a página ficou onde estava.
+  let n = 0;
+  const fix = () => {
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' });
+    if (++n < 10 && !dlg.open) requestAnimationFrame(fix);
+  };
+  requestAnimationFrame(fix);
+}
+
 function show(id, dir = 0) {
   const g = state.games.find((x) => x.id === id) || state.wishlist.find((x) => x.id === id);
   if (!g) {
@@ -249,6 +284,7 @@ function show(id, dir = 0) {
   if (descMeta) descMeta.content = [g.status !== 'wishlist' && g.rating != null && `Minha nota: ${fmtRating(g.rating)}/10`, STATUS_LABEL[g.status], g.genres.slice(0, 2).join(', '), (g.comment || g.description || '').replace(/\s+/g, ' ').slice(0, 120)].filter(Boolean).join(' · ');
 
   if (!dlg.open) {
+    pinPage();
     dlg.showModal();
     // Foco inicial no próprio modal (e não na seta "anterior", que mostrava um anel ao abrir por link ou teclado).
     dlg.tabIndex = -1; dlg.focus({ preventScroll: true });
@@ -285,15 +321,17 @@ function slideIn(dir) {
 const heroOpts = (g) => ({ fallbacks: [g.header_image, g.cover_image], eager: true, w: 1200, sizes: '(max-width: 760px) 100vw, 760px' });
 const coverOpts = (g) => ({ fallbacks: [g.header_image], eager: true, w: 360 });
 const warmed = new Map(); // id → elementos <img> (fora da página)
-const WARM_MAX = 60;
+// Celular: poucas imagens guardadas (cada uma decodificada ocupa vários MB) e sem decodificar à força.
+const LITE = matchMedia('(max-width: 720px), (pointer: coarse)').matches;
+const WARM_MAX = LITE ? 6 : 60;
 
 export function warmGame(g) {
   if (!g || warmed.has(g.id)) return;
-  const els = [img(heroSrc(g), heroOpts(g)), img(g.cover_image || g.header_image, coverOpts(g))].filter(Boolean);
+  const els = (LITE ? [img(heroSrc(g), heroOpts(g))] : [img(heroSrc(g), heroOpts(g)), img(g.cover_image || g.header_image, coverOpts(g))]).filter(Boolean);
   // Primeira captura de tela (a janela mostra ela em destaque).
   const shot = featureOn('screenshots') && Array.isArray(g.screenshots) ? g.screenshots[0] : null;
-  if (shot) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = resized(shot, 1280); els.push(im); }
-  els.forEach((im) => im.decode?.().catch(() => {}));
+  if (shot) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = resized(shot, SHOT_W); els.push(im); }
+  if (!LITE) els.forEach((im) => im.decode?.().catch(() => {}));
   warmed.set(g.id, els);
   if (warmed.size > WARM_MAX) warmed.delete(warmed.keys().next().value);
 }
@@ -301,15 +339,15 @@ export function warmGame(g) {
 function preloadNeighbors() {
   const { list, i } = siblings();
   if (list.length < 2) return;
-  for (const k of [1, -1, 2]) warmGame(list[(i + k + list.length) % list.length]);
+  for (const k of (LITE ? [1, -1] : [1, -1, 2])) warmGame(list[(i + k + list.length) % list.length]);
 }
 
 // Depois que a página terminou de carregar, vai aquecendo (aos poucos, em tempo ocioso) as imagens dos primeiros jogos da lista.
 // Não faz nada com "economia de dados" ligada ou conexão lenta.
-export function warmLibrary(limit = 24) {
+export function warmLibrary(limit = LITE ? 4 : 24) {
   const conn = navigator.connection;
   if (conn?.saveData || /(^|-)2g$|3g/.test(conn?.effectiveType || '')) return;
-  const queue = [...listFn().slice(0, limit), ...state.wishlist.slice(0, 8)];
+  const queue = [...listFn().slice(0, limit), ...(LITE ? [] : state.wishlist.slice(0, 8))];
   const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 250));
   const step = () => {
     if (!queue.length) return;
@@ -470,8 +508,7 @@ function initNavGestures() {
     const el = main();
     if (!el || mode !== 'x') return;
     const off = resist(dx);
-    el.style.transform = `translate3d(${off}px, 0, 0)`;
-    el.style.opacity = String(1 - Math.min(Math.abs(off) / 300, 0.35));
+    el.style.transform = `translate3d(${off}px, 0, 0)`; // só transform: opacidade num bloco alto forçaria redesenhar tudo a cada quadro
   };
   const clean = (el) => {
     dlg.classList.remove('is-swiping');
@@ -495,7 +532,7 @@ function initNavGestures() {
         dlg.classList.add('is-swiping');
         getSelection()?.removeAllRanges();
         const el = main();
-        if (el) { el.style.transition = 'none'; el.style.willChange = 'transform, opacity'; }
+        if (el) { el.style.transition = 'none'; el.style.willChange = 'transform'; }
       } else { mode = ''; return; }
     }
     if (mode === 'x' && !frame) frame = requestAnimationFrame(paint);
@@ -566,6 +603,7 @@ export function initModal() {
   initNavGestures();
   dlg.addEventListener('click', (e) => { if (e.target === dlg) requestClose(); });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); requestClose(); });
+  dlg.addEventListener('close', unpinPage);
   window.addEventListener('hashchange', syncFromHash);
   // Passou o mouse / focou / encostou o dedo num card: começa a baixar as imagens do jogo na hora.
   const warmFrom = (e) => {
