@@ -123,7 +123,7 @@ async function route(request, env) {
     const r = await importBackup(env.DB, await readJson(request));
     return r.error ? error(400, r.error) : json(r);
   }
-  if (pathname === '/api/admin/visits' && method === 'GET') return json(await getVisits(env.DB), 200, { 'cache-control': 'no-store' });
+  if (pathname === '/api/admin/visits' && method === 'GET') return json(await getVisits(env.DB, Number(url.searchParams.get('days')) || 30), 200, { 'cache-control': 'no-store' });
 
   // Conta Steam: vincular pelo link do perfil ou por "Entrar com a Steam" (OpenID).
   if (pathname === '/api/admin/steam' && method === 'GET') return json(await steamStatus(env), 200, { 'cache-control': 'no-store' });

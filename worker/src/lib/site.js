@@ -163,19 +163,29 @@ export async function getVisits(db, days = 30, now = Date.now()) {
   await ensureSchema(db);
   const { results } = await db.prepare('SELECT day, views, uniques FROM visits ORDER BY day').all();
   const byDay = new Map(results.map((r) => [r.day, r]));
-  const series = [];
-  for (let i = days - 1; i >= 0; i--) {
+  days = Math.min(180, Math.max(7, Math.floor(Number(days)) || 30));
+  // Série longa o bastante para o período pedido, o período anterior (para comparar) e os resumos de 7 e 30 dias.
+  const span = Math.max(days * 2, 30);
+  const full = [];
+  for (let i = span - 1; i >= 0; i--) {
     const day = dayOf(now - i * 86400000);
     const r = byDay.get(day);
-    series.push({ day, views: r?.views ?? 0, uniques: r?.uniques ?? 0 });
+    full.push({ day, views: r?.views ?? 0, uniques: r?.uniques ?? 0 });
   }
   const sum = (arr, k) => arr.reduce((s, x) => s + x[k], 0);
+  const tot = (arr) => ({ views: sum(arr, 'views'), uniques: sum(arr, 'uniques') });
+  const series = full.slice(-days);
+  const best = series.reduce((b, d) => (d.views > b.views ? d : b), series[0]);
   return {
+    days,
     series,
     today: series[series.length - 1],
-    last7: { views: sum(series.slice(-7), 'views'), uniques: sum(series.slice(-7), 'uniques') },
-    last30: { views: sum(series, 'views'), uniques: sum(series, 'uniques') },
-    total: { views: sum(results, 'views'), uniques: sum(results, 'uniques') },
+    last7: tot(full.slice(-7)),
+    last30: tot(full.slice(-30)),
+    period: tot(series),
+    prev: tot(full.slice(-days * 2, -days)), // o período imediatamente anterior, do mesmo tamanho
+    best: best && best.views > 0 ? best : null,
+    total: tot(results),
   };
 }
 

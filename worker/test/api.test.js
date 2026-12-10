@@ -318,6 +318,16 @@ test('visitas: conta só do site e mostra no painel', async () => {
   assert.equal(v.today.uniques, 1);
   assert.equal(v.series.length, 30);
   assert.equal(v.total.views, 2);
+  assert.equal(v.period.views, 2);
+  assert.equal(v.prev.views, 0);
+  assert.equal(v.best.views, 2);
+  // Intervalos: 7, 90 (e valores absurdos são limitados a 7..180).
+  const v90 = await (await call('/api/admin/visits?days=90', { auth: true })).json();
+  assert.equal(v90.series.length, 90);
+  assert.equal(v90.days, 90);
+  assert.equal(v90.last30.views, 2);
+  assert.equal((await (await call('/api/admin/visits?days=7', { auth: true })).json()).series.length, 7);
+  assert.equal((await (await call('/api/admin/visits?days=99999', { auth: true })).json()).series.length, 180);
 });
 
 test('link de compartilhamento mostra o jogo e redireciona para o site', async () => {

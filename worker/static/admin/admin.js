@@ -19,7 +19,7 @@ function h(tag, attrs, ...children) {
   return el;
 }
 
-const state = { dirty: false, user: null, games: [], selectedId: null, filter: '', statusFilter: '', order: 'alpha', tab: 'games', settings: null };
+const state = { dirty: false, user: null, games: [], selectedId: null, filter: '', statusFilter: '', quick: '', order: 'alpha', view: [], drawer: false, tab: 'games', settings: null };
 const STATUS = { completed: 'Finalizado', playing: 'Em andamento', occasional: 'Ocasional', abandoned: 'Abandonado', backlog: 'Na fila', wishlist: 'Lista de desejos' };
 const LOGIN_ERRORS = {
   'nao-autorizado': 'Esta conta do GitHub não tem permissão para acessar o painel.',
@@ -72,6 +72,7 @@ function confirmDialog(title, text, yesLabel) {
 
 // ---------- login ----------
 function renderLogin() {
+  teardownGames();
   $('#user').hidden = true;
   const code = new URLSearchParams(location.search).get('erro');
   $('#app').replaceChildren(
@@ -92,32 +93,54 @@ async function loadGames() {
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+const fmtNote = (n) => String(n).replace('.', ',');
+const noCover = (g) => !g.cover_image && !g.header_image;
+const noRating = (g) => g.status !== 'wishlist' && g.rating == null;
+
 function renderList() {
   const box = $('#list');
+  if (!box) return;
   const q = norm(state.filter);
-  const items = state.games
-    .filter((g) => !q || norm(g.name).includes(q))
+  const bySearch = state.games.filter((g) => !q || norm(g.name).includes(q));
+  const items = bySearch
     .filter((g) => !state.statusFilter || g.status === state.statusFilter)
-    .sort(state.order === 'added'
-      ? (a, b) => b.id - a.id // adicionados por último primeiro
+    .filter((g) => !state.quick || (state.quick === 'norating' ? noRating(g) : noCover(g)))
+    .sort(state.order === 'added' ? (a, b) => b.id - a.id
+      : state.order === 'rating' ? (a, b) => (b.rating ?? -1) - (a.rating ?? -1) || a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })
       : (a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base', numeric: true }) || a.id - b.id);
+  state.view = items.map((g) => g.id);
   const filtered = items.length !== state.games.length;
   $('#count').textContent = filtered ? `${items.length} de ${state.games.length} jogos` : `${state.games.length} ${state.games.length === 1 ? 'jogo' : 'jogos'}`;
+  // Chips de status (com contagem do que a busca encontrou) e atalhos para achar fichas incompletas.
+  const count = (fn) => bySearch.filter(fn).length;
+  const chip = (label, n, on, onclick, extra = '') => h('button', { type: 'button', class: `fchip${extra}`, 'aria-pressed': String(on), onclick }, label, h('b', null, n));
+  $('#chips').replaceChildren(
+    chip('Todos', bySearch.length, !state.statusFilter && !state.quick, () => { state.statusFilter = ''; state.quick = ''; renderList(); }),
+    ...Object.entries(STATUS).map(([v, label]) => chip(label, count((g) => g.status === v), state.statusFilter === v, () => { state.statusFilter = state.statusFilter === v ? '' : v; renderList(); }, ` fchip--${v}`)),
+    h('span', { class: 'fchips__sep', 'aria-hidden': 'true' }),
+    chip('Sem nota', count(noRating), state.quick === 'norating', () => { state.quick = state.quick === 'norating' ? '' : 'norating'; renderList(); }, ' fchip--warn'),
+    chip('Sem capa', count(noCover), state.quick === 'nocover', () => { state.quick = state.quick === 'nocover' ? '' : 'nocover'; renderList(); }, ' fchip--warn'),
+  );
   if (!items.length) {
     box.replaceChildren(h('p', { class: 'empty' }, state.games.length ? 'Nada encontrado.' : 'Nenhum jogo ainda. Use "Novo jogo".'));
     return;
   }
   box.replaceChildren(
-    ...items.map((g) =>
-      h('button', { type: 'button', class: 'item', 'aria-current': String(g.id === state.selectedId), onclick: () => select(g.id) },
-        h('span', { class: 'item__img' }, (g.cover_image || g.header_image) && h('img', { src: g.cover_image || g.header_image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })),
-        h('span', { class: 'item__txt' },
-          h('span', { class: 'item__name' }, g.name),
-          h('span', { class: 'item__meta' }, [STATUS[g.status], g.rating != null && `nota ${String(g.rating).replace('.', ',')}`].filter(Boolean).join(' · '))),
-        g.is_featured && h('span', { class: 'mark', title: 'Destaque principal' }, '★ destaque'),
-        !g.is_featured && g.is_favorite && h('span', { class: 'mark', title: 'Favorito' }, '♥'),
-      ),
-    ),
+    ...items.map((g) => {
+      const wish = g.status === 'wishlist';
+      return h('button', { type: 'button', class: 'gcard', 'data-st': g.status, 'data-id': g.id, 'aria-current': String(g.id === state.selectedId), 'aria-label': `${g.name}. ${STATUS[g.status]}${g.rating != null ? `. Nota ${fmtNote(g.rating)}` : ''}`, onclick: () => select(g.id) },
+        h('span', { class: 'gcard__art' }, (g.cover_image || g.header_image) && h('img', { src: g.cover_image || g.header_image, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false', referrerpolicy: 'no-referrer' })),
+        h('span', { class: 'gcard__top' },
+          g.rating != null ? h('span', { class: 'gbadge' }, fmtNote(g.rating)) : wish ? h('span', { class: 'gbadge gbadge--wish' }, 'Desejo') : h('span', { class: 'gbadge gbadge--none' }, 'Sem nota'),
+          h('span', { class: 'gcard__marks' },
+            g.is_featured && h('span', { class: 'gmark', title: 'Destaque principal' }, '★'),
+            g.is_favorite && h('span', { class: 'gmark gmark--fav', title: 'Favorito' }, '♥'),
+            g.completed_100 && h('span', { class: 'gmark', title: '100% concluído' }, '100%'))),
+        h('span', { class: 'gcard__bottom' },
+          h('span', { class: 'gcard__name' }, g.name),
+          h('span', { class: 'gcard__st' }, h('i', null), STATUS[g.status]),
+          noCover(g) && h('span', { class: 'gcard__warn' }, 'sem capa')));
+    }),
   );
 }
 
@@ -130,12 +153,91 @@ async function leaveOk() {
 }
 addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+// Barra fixa de salvar (a mesma em todas as abas de configuração), com o aviso de alterações não salvas.
+function saveBar(label, hint, onSave) {
+  const tag = h('span', { class: 'dirty', hidden: true }, 'Alterações não salvas');
+  const btn = h('button', { type: 'button', class: 'btn', onclick: async () => {
+    btn.disabled = true;
+    try { await onSave(); state.dirty = false; tag.hidden = true; } catch (err) { toast(err.message, true); } finally { btn.disabled = false; }
+  } }, label);
+  const bar = h('div', { class: 'actions actions--sticky' }, h('div', { class: 'row row--bar' }, tag, h('span', { class: 'hint' }, hint)), btn);
+  bar.mark = () => { if (!bar.isConnected) return; state.dirty = true; tag.hidden = false; };
+  state.dirty = false;
+  return bar;
+}
+const watchDirty = (root, bar) => { root.addEventListener('input', bar.mark); root.addEventListener('change', bar.mark); };
+
 async function select(id) {
   if (id !== state.selectedId && !(await leaveOk())) return;
   state.selectedId = id;
   renderList();
   renderEditor(state.games.find((g) => g.id === id) || null);
-  if (matchMedia('(max-width: 980px)').matches) $('#editor').scrollIntoView({ behavior: 'smooth', block: 'start' }); // celular: o editor fica abaixo da lista
+  openDrawer();
+}
+
+// Anterior / próximo dentro da lista que está na tela (respeita busca, filtros e ordem).
+async function step(delta) {
+  const i = state.view.indexOf(state.selectedId);
+  const next = state.view[i + delta];
+  if (i < 0 || next == null) return;
+  await select(next);
+  document.querySelector(`.gcard[data-id="${next}"]`)?.scrollIntoView({ block: 'nearest' });
+}
+
+async function newGame() {
+  if (!(await leaveOk())) return;
+  state.selectedId = null;
+  renderList();
+  renderEditor(null);
+  openDrawer();
+  $('#steam-q')?.focus({ preventScroll: true });
+}
+
+function setFold(el, open) {
+  el.classList.toggle('is-collapsed', !open);
+  el.querySelector('.fold__head')?.setAttribute('aria-expanded', String(open));
+  if (open) requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })); // mostra o que acabou de abrir
+}
+
+// ---------- painel lateral ----------
+let ui = null; // elementos soltos na página enquanto a aba Jogos está aberta
+let lastFocus = null;
+
+function openDrawer() {
+  if (!ui) return;
+  if (!state.drawer) lastFocus = document.activeElement;
+  state.drawer = true;
+  ui.drawer.classList.add('is-open');
+  ui.scrim.classList.add('is-open');
+  ui.fab.classList.add('is-hidden');
+  $('#app').inert = true; document.querySelector('.top').inert = true;
+  document.documentElement.classList.add('is-locked');
+  ui.drawer.scrollTop = 0; $('#editor').scrollTop = 0;
+  ui.drawer.focus({ preventScroll: true });
+}
+
+async function closeDrawer() {
+  if (!ui || !state.drawer) return;
+  if (!(await leaveOk())) return;
+  state.drawer = false;
+  ui.drawer.classList.remove('is-open');
+  ui.scrim.classList.remove('is-open');
+  ui.fab.classList.remove('is-hidden');
+  $('#app').inert = false; document.querySelector('.top').inert = false;
+  document.documentElement.classList.remove('is-locked');
+  const keep = state.selectedId;
+  state.selectedId = null;
+  renderList();
+  (document.querySelector(`.gcard[data-id="${keep}"]`) || lastFocus)?.focus?.({ preventScroll: true });
+}
+
+function teardownGames() {
+  if (!ui) return;
+  ui.off();
+  ui.drawer.remove(); ui.scrim.remove(); ui.fab.remove();
+  $('#app').inert = false; document.querySelector('.top').inert = false;
+  document.documentElement.classList.remove('is-locked');
+  state.drawer = false; ui = null;
 }
 
 // ---------- editor ----------
@@ -164,7 +266,7 @@ function renderEditor(game) {
   const editing = !!game;
   state.dirty = false;
   const dirtyTag = h('span', { class: 'dirty', hidden: true }, 'Alterações não salvas');
-  const markDirty = () => { state.dirty = true; dirtyTag.hidden = false; };
+  const markDirty = () => { if (!dirtyTag.isConnected && state.drawer) return; state.dirty = true; dirtyTag.hidden = false; }; // formulário já substituído (ex.: salvou com o cursor num campo): o "change" tardio dele não vale
   const q = {};
 
   q.name = text(g.name, { maxlength: 200, required: true });
@@ -240,36 +342,44 @@ function renderEditor(game) {
     markDirty();
   };
 
+  // Duas áreas: o que muda com frequência (avaliação, comentário, horas) fica à vista; os dados da ficha (nome, ID, imagens...) ficam num bloco recolhido.
+  const summary = [g.developer, g.release_date && String(g.release_date).slice(0, 4), g.steam_app_id && `App ID ${g.steam_app_id}`].filter(Boolean).join(' · ') || 'Nome, lançamento, ID, desenvolvedora, imagens, descrição…';
+  const steamBox = editing ? steamSearchBox(true) : null;
+  const fold = h('section', { class: `fold f${editing ? ' is-collapsed' : ''}` },
+    h('button', { type: 'button', class: 'fold__head', 'aria-expanded': String(!editing), onclick: () => setFold(fold, fold.classList.contains('is-collapsed')) },
+      h('div', null, h('h3', null, 'Dados do jogo'), h('span', { class: 'sub' }, summary)), h('span', { class: 'fgroup__chev', 'aria-hidden': 'true' })),
+    h('div', { class: 'fold__body form' },
+      steamBox && h('div', { class: 'f' }, steamBox),
+      field('Nome', q.name, { cls: 'f--6' }),
+      field('Lançamento', q.release_date, { cls: 'f--3', optional: true }),
+      field('Steam App ID', q.steam_app_id, { cls: 'f--3', optional: true }),
+      field('Desenvolvedora', q.developer, { cls: 'f--6', optional: true }),
+      field('Publicadora', q.publisher, { cls: 'f--6', optional: true }),
+      field('Gêneros', q.genres, { hint: 'Separe por vírgula.', optional: true }),
+      field('Descrição', q.description, { optional: true }),
+      h('div', { class: 'f' }, q.shotsNote),
+
+      h('div', { class: 'f' },
+        h('span', { class: 'legend' }, h('span', null, 'Imagens')),
+        h('div', { class: 'imgs' }, coverPreview,
+          h('div', { class: 'f' },
+            field('Capa vertical (cards)', q.cover_image),
+            field('Imagem horizontal (lista e destaque)', q.header_image)))),
+      field('Link da Steam', q.steam_url, { optional: true }),
+    ));
+
   const formEl = h('form', { class: 'form', novalidate: true },
-    field('Nome', q.name, { cls: 'f--6' }),
-    field('Lançamento', q.release_date, { cls: 'f--3', optional: true }),
-    field('Steam App ID', q.steam_app_id, { cls: 'f--3', optional: true }),
-    field('Desenvolvedora', q.developer, { cls: 'f--6', optional: true }),
-    field('Publicadora', q.publisher, { cls: 'f--6', optional: true }),
-    field('Gêneros', q.genres, { hint: 'Separe por vírgula.', optional: true }),
-    field('Etiquetas', q.tags, { hint: 'Suas marcas pessoais, separadas por vírgula (até 12). Aparecem nos cards e viram um filtro no site.', optional: true }),
-    suggestions.length > 0 && h('div', { class: 'row row--chips' }, suggestions),
-    field('Descrição', q.description, { optional: true }),
-    h('div', { class: 'f' }, q.shotsNote),
-
-    h('div', { class: 'f' },
-      h('span', { class: 'legend' }, h('span', null, 'Imagens')),
-      h('div', { class: 'imgs' }, coverPreview,
-        h('div', { class: 'f' },
-          field('Capa vertical (cards)', q.cover_image),
-          field('Imagem horizontal (lista e destaque)', q.header_image)))),
-    field('Link da Steam', q.steam_url, { optional: true }),
-
-    h('fieldset', { class: 'f f--6' }, h('legend', { class: 'legend' }, 'Status'), h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Status' }, q.statusInputs),
+    h('fieldset', { class: 'f' }, h('legend', { class: 'legend' }, 'Status'), h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Status' }, q.statusInputs),
       g.status === 'wishlist' && h('div', { class: 'row row--move' },
         h('span', { class: 'hint' }, 'Começou a jogar? Mude o status e dê a nota:'),
         ...[['backlog', 'Na fila'], ['playing', 'Em andamento']].map(([v, label]) =>
           h('button', { type: 'button', class: 'btn btn--quiet btn--sm', onclick: () => { q.statusInputs.forEach((l) => { const i = l.querySelector('input'); i.checked = i.value === v; }); q.rating.focus(); toast(`Status: ${label}. Salve para aplicar.`); } }, `Mover para "${label}"`)))),
-    field('Nota (0 a 10)', q.rating, { cls: 'f--3', optional: true }),
-    h('div', { class: 'f f--3' }, h('span', { class: 'legend' }, 'Marcas'),
-      h('label', { class: 'check' }, q.is_favorite, 'Favorito'),
-      h('label', { class: 'check' }, q.completed_100, '100% concluído')),
+    field('Nota (0 a 10)', q.rating, { cls: 'f--4', optional: true }),
+    h('div', { class: 'f f--8' }, h('span', { class: 'legend' }, 'Marcas'),
+      h('div', { class: 'row row--marks' }, h('label', { class: 'check' }, q.is_favorite, 'Favorito'), h('label', { class: 'check' }, q.completed_100, '100% concluído'))),
 
+    field('Etiquetas', q.tags, { hint: 'Suas marcas pessoais, separadas por vírgula (até 12). Aparecem nos cards e viram um filtro no site.', optional: true }),
+    suggestions.length > 0 && h('div', { class: 'row row--chips' }, suggestions),
     field('Meu comentário', q.comment, { optional: true, hint: 'Texto curto: aparece na prévia do card e na janela do jogo.' }),
     field('Minha resenha', q.review, { optional: true, hint: 'Texto longo, mostrado na janela do jogo (recurso pode ser desligado na aba Recursos).' }),
 
@@ -282,14 +392,14 @@ function renderEditor(game) {
     h('label', { class: 'featured' }, q.is_featured,
       h('div', null, h('b', null, 'Destaque principal da biblioteca'),
         h('span', null, 'Só um jogo por vez. Abre o carrossel do site com efeito reforçado e fica mais tempo na tela. Marcar este jogo substitui o destaque atual.'))),
-
+    fold,
     errorBox,
     h('div', { class: 'actions actions--sticky' },
       editing
         ? h('button', { type: 'button', class: 'btn btn--ghost-danger', onclick: () => remove(game) }, 'Excluir jogo')
         : h('span', { class: 'sub' }, 'Nada é publicado até você salvar.'),
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn btn--quiet', onclick: async () => { if (!(await leaveOk())) return; state.selectedId = null; renderList(); renderEditor(null); toast('Formulário limpo.'); } }, editing ? 'Novo jogo' : 'Limpar'),
+        h('button', { type: 'button', class: 'btn btn--quiet', onclick: closeDrawer }, 'Fechar'),
         saveBtn)),
   );
 
@@ -311,26 +421,36 @@ function renderEditor(game) {
         toast('Alterações salvas.');
       } else {
         // Jogo novo salvo: o formulário volta em branco, pronto para a próxima adição.
+        state.dirty = false;
         state.selectedId = null;
+        state.drawer = true; // (closeDrawer só age com o painel aberto; o aviso de alterações já foi zerado)
+        await closeDrawer();
+        state.filter = ''; state.statusFilter = ''; state.quick = '';
+        const search = $('#gsearch'); if (search) search.value = '';
         renderList();
-        renderEditor(null);
         toast(`"${saved.name}" adicionado à biblioteca.`);
-        $('#editor').scrollIntoView({ block: 'start' });
+        const card = document.querySelector(`.gcard[data-id="${saved.id}"]`);
+        card?.scrollIntoView({ block: 'center' });
+        card?.classList.add('is-new');
       }
     } catch (err) {
       errorBox.textContent = err.message;
       errorBox.hidden = false;
+      setFold(fold, true); // o erro costuma estar num campo da ficha
       errorBox.scrollIntoView({ block: 'nearest' });
     } finally {
       saveBtn.disabled = false;
     }
   });
 
-  $('#editor').replaceChildren(
-    steamSearchBox(editing),
-    h('div', { class: 'panel__head' }, h('h2', null, editing ? `Editando: ${g.name}` : 'Dados do jogo'), dirtyTag),
-    formEl,
-  );
+  $('#drawerTag').replaceChildren(dirtyTag); // antes de trocar o formulário: ao remover um campo com foco o navegador dispara "change" no formulário antigo
+  $('#editor').replaceChildren(...[!editing && steamSearchBox(false), formEl].filter(Boolean));
+  // Cabeçalho do painel: título, aviso de alterações, posição na lista e setas.
+  $('#drawerTitle').textContent = editing ? g.name : 'Novo jogo';
+  const pos = state.view.indexOf(game?.id);
+  $('#drawerPos').textContent = editing && pos >= 0 ? `${pos + 1} / ${state.view.length}` : '';
+  $('#drawerPrev').disabled = !(editing && pos > 0);
+  $('#drawerNext').disabled = !(editing && pos >= 0 && pos < state.view.length - 1);
 }
 
 function payload(q) {
@@ -361,9 +481,9 @@ async function remove(game) {
   try {
     await api(`/api/games/${game.id}`, { method: 'DELETE' });
     await loadGames();
-    state.selectedId = null;
+    state.dirty = false;
+    await closeDrawer();
     renderList();
-    renderEditor(null);
     toast('Jogo excluído.');
   } catch (err) {
     toast(err.message, true);
@@ -417,93 +537,132 @@ async function importApp(appid, results, status) {
     results.replaceChildren();
     status.textContent = '';
     toast(data.cover_image ? 'Dados importados. Confira, dê sua nota e salve.' : 'Importado (sem capa vertical na Steam). Confira e salve.');
-    document.querySelector('.form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const fold = document.querySelector('.fold');
+    if (fold) { setFold(fold, true); fold.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   } catch (err) {
     status.textContent = err.message;
   }
 }
 
 // ---------- tela principal ----------
-async function syncHours() {
-  const btn = $('#sync');
-  btn.disabled = true;
-  try {
-    const r = await api('/api/steam/sync-hours', { method: 'POST' });
-    if (!r.configured) toast('Falta configurar STEAM_API_KEY e STEAM_ID no Worker (veja o tutorial).', true);
-    else toast(`Horas sincronizadas: ${r.updated} atualizado(s) de ${r.checked} jogo(s) com sincronização automática.`);
-    await loadGames();
-    renderList();
-    if (state.selectedId) renderEditor(state.games.find((g) => g.id === state.selectedId) || null);
-  } catch (err) {
-    toast(err.message, true);
-  } finally {
-    btn.disabled = false;
-  }
-}
-
 const TABS = [
   ['games', 'Jogos'],
-  ['socials', 'Redes sociais'],
-  ['pages', 'Páginas'],
-  ['features', 'Recursos'],
+  ['site', 'Site'],
   ['steam', 'Steam'],
-  ['visits', 'Visitas'],
+  ['data', 'Dados'],
 ];
+// Abas com seções: Site (redes, páginas, recursos) e Dados (visitas, backup).
+const SUBS = {
+  site: [['socials', 'Redes sociais'], ['pages', 'Páginas'], ['features', 'Recursos']],
+  data: [['visits', 'Visitas'], ['backup', 'Backup']],
+};
+const LEGACY = { socials: ['site', 'socials'], pages: ['site', 'pages'], features: ['site', 'features'], visits: ['data', 'visits'] }; // endereços antigos (#socials...)
+state.sub = { site: 'socials', data: 'visits' };
+state.range = 30;
 
 function renderTabs() {
-  $('#tabs').replaceChildren(
+  const nav = $('#tabs');
+  nav.setAttribute('role', 'tablist');
+  nav.replaceChildren(
     ...TABS.map(([id, label]) =>
-      h('button', { type: 'button', class: 'tabs__btn', 'aria-current': String(state.tab === id), onclick: async () => { if (id !== state.tab && !(await leaveOk())) return; showTab(id); } }, label)),
+      h('button', { type: 'button', class: 'tabs__btn', role: 'tab', 'aria-selected': String(state.tab === id), 'aria-current': String(state.tab === id), onclick: async () => { if (id !== state.tab && !(await leaveOk())) return; showTab(id); } }, label)),
   );
   $('#tabs .tabs__btn[aria-current="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); // celular: a aba atual não fica escondida na rolagem
 }
 
+const SECTIONS = { socials: renderSocialsTab, pages: renderPagesTab, features: renderFeaturesTab, visits: renderVisitsTab, backup: renderBackupTab };
+
+async function showSub(sub) {
+  const tab = state.tab;
+  state.sub[tab] = sub;
+  history.replaceState(null, '', `${location.pathname}#${tab}/${sub}`);
+  $('#subnav').replaceChildren(...SUBS[tab].map(([id, label]) =>
+    h('button', { type: 'button', class: 'subnav__btn', role: 'tab', 'aria-selected': String(id === sub), onclick: async () => { if (id !== state.sub[tab] && !(await leaveOk())) return; showSub(id); } }, label)));
+  const box = $('#subbody');
+  box.replaceChildren(h('p', { class: 'loading' }, 'Carregando…'));
+  try {
+    await SECTIONS[sub](box);
+  } catch (err) {
+    box.replaceChildren(h('p', { class: 'form-error' }, err.message));
+  }
+}
+
 async function showTab(id) {
+  teardownGames();
   state.tab = id;
-  history.replaceState(null, '', `${location.pathname}#${id}`); // recarregar a página volta para a mesma aba
+  state.dirty = false;
+  history.replaceState(null, '', `${location.pathname}#${id}${SUBS[id] ? `/${state.sub[id]}` : ''}`); // recarregar a página volta para a mesma aba
   renderTabs();
   const body = $('#tabbody');
+  if (SUBS[id]) {
+    body.replaceChildren(h('nav', { class: 'subnav', id: 'subnav', role: 'tablist', 'aria-label': 'Seções' }), h('div', { id: 'subbody' }));
+    await showSub(state.sub[id]);
+    return;
+  }
   body.replaceChildren(h('p', { class: 'loading' }, 'Carregando…'));
   try {
     if (id === 'games') await renderGamesTab(body);
-    else if (id === 'socials') await renderSocialsTab(body);
-    else if (id === 'pages') await renderPagesTab(body);
-    else if (id === 'features') await renderFeaturesTab(body);
-    else if (id === 'steam') await renderSteamTab(body);
-    else await renderVisitsTab(body);
+    else await renderSteamTab(body);
   } catch (err) {
     body.replaceChildren(h('p', { class: 'form-error' }, err.message));
   }
 }
 
+const PLUS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const svgEl = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstChild; };
+const CHEV = (dir) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
+
 async function renderGamesTab(body) {
+  teardownGames();
+  const drawer = h('aside', { class: 'drawer', id: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'drawerTitle', tabindex: '-1' },
+    h('header', { class: 'drawer__head' },
+      h('div', { class: 'drawer__nav' },
+        h('button', { type: 'button', class: 'iconbtn', id: 'drawerPrev', 'aria-label': 'Jogo anterior', title: 'Jogo anterior', onclick: () => step(-1) }, svgEl(CHEV(-1))),
+        h('button', { type: 'button', class: 'iconbtn', id: 'drawerNext', 'aria-label': 'Próximo jogo', title: 'Próximo jogo', onclick: () => step(1) }, svgEl(CHEV(1))),
+        h('span', { class: 'sub', id: 'drawerPos', 'aria-live': 'polite' })),
+      h('div', { class: 'drawer__title' }, h('h2', { id: 'drawerTitle' }), h('span', { id: 'drawerTag' })),
+      h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: closeDrawer },
+        svgEl('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'))),
+    h('div', { class: 'drawer__body', id: 'editor' }));
+  const scrim = h('div', { class: 'scrim', onclick: closeDrawer });
+  const fab = h('button', { type: 'button', class: 'fab', 'aria-label': 'Novo jogo', onclick: newGame }, h('span', { class: 'fab__plus' }, svgEl(PLUS)), h('span', { class: 'fab__label' }, 'Novo jogo'));
+  document.body.append(scrim, drawer, fab);
+
+  // Botão flutuante: aparece por extenso e, passados uns segundos, vira só o "+". Reabre ao passar o mouse, focar ou rolar para cima.
+  let miniT = 0, lastY = scrollY;
+  const mini = () => fab.classList.add('is-mini');
+  const wake = (again = 2600) => { fab.classList.remove('is-mini'); clearTimeout(miniT); miniT = setTimeout(mini, again); };
+  const onScroll = () => { const y = scrollY; if (y < lastY - 24) wake(); if (Math.abs(y - lastY) > 24) lastY = y; };
+  const onKey = (e) => { if (e.key === 'Escape' && state.drawer && !$('#confirm').open) { e.preventDefault(); closeDrawer(); } };
+  fab.addEventListener('pointerenter', () => wake(3200));
+  fab.addEventListener('focus', () => wake(3200));
+  addEventListener('scroll', onScroll, { passive: true });
+  document.addEventListener('keydown', onKey);
+  miniT = setTimeout(mini, 3500);
+  ui = { drawer, scrim, fab, off: () => { clearTimeout(miniT); removeEventListener('scroll', onScroll); document.removeEventListener('keydown', onKey); } };
+
   body.replaceChildren(
-    h('div', { class: 'layout' },
-      h('section', { class: 'panel', 'aria-labelledby': 'libH' },
-        h('div', { class: 'panel__head' },
-          h('div', null, h('h2', { id: 'libH' }, 'Biblioteca'), h('span', { class: 'sub', id: 'count' })),
-          h('button', { type: 'button', class: 'btn', onclick: async () => { if (!(await leaveOk())) return; state.selectedId = null; renderList(); renderEditor(null); $('#steam-q')?.focus(); } }, 'Novo jogo')),
-        h('input', { class: 'input', type: 'search', placeholder: 'Filtrar por nome', 'aria-label': 'Filtrar por nome', value: state.filter, oninput: (e) => { state.filter = e.target.value; renderList(); } }),
-        h('div', { class: 'filters' },
-          h('select', { class: 'select', 'aria-label': 'Filtrar por status', onchange: (e) => { state.statusFilter = e.target.value; renderList(); } },
-            h('option', { value: '', selected: !state.statusFilter }, 'Status: todos'),
-            Object.entries(STATUS).map(([v, label]) => h('option', { value: v, selected: state.statusFilter === v }, label))),
-          h('select', { class: 'select', 'aria-label': 'Ordenar a lista', onchange: (e) => { state.order = e.target.value; renderList(); } },
-            h('option', { value: 'alpha', selected: state.order === 'alpha' }, 'Ordem alfabética'),
-            h('option', { value: 'added', selected: state.order === 'added' }, 'Últimos adicionados'))),
-        h('div', { class: 'list', id: 'list' }),
-        h('button', { type: 'button', class: 'btn btn--quiet', id: 'sync', onclick: syncHours }, 'Sincronizar horas com a Steam')),
-      h('section', { class: 'panel', id: 'editor', 'aria-label': 'Editor de jogo' }),
-    ),
+    h('section', { class: 'panel gtop', 'aria-labelledby': 'libH' },
+      h('div', { class: 'panel__head' },
+        h('div', null, h('h2', { id: 'libH' }, 'Biblioteca'), h('span', { class: 'sub', id: 'count' })),
+        h('button', { type: 'button', class: 'btn btn--quiet', id: 'sync', onclick: (e) => syncHours(e.currentTarget) }, 'Sincronizar horas com a Steam')),
+      h('div', { class: 'gtools' },
+        h('input', { class: 'input', type: 'search', id: 'gsearch', placeholder: 'Filtrar por nome', 'aria-label': 'Filtrar por nome', value: state.filter, oninput: (e) => { state.filter = e.target.value; renderList(); } }),
+        h('select', { class: 'select', 'aria-label': 'Ordenar', onchange: (e) => { state.order = e.target.value; renderList(); } },
+          h('option', { value: 'alpha', selected: state.order === 'alpha' }, 'A–Z'),
+          h('option', { value: 'added', selected: state.order === 'added' }, 'Últimos adicionados'),
+          h('option', { value: 'rating', selected: state.order === 'rating' }, 'Maior nota'))),
+      h('div', { class: 'fchips', id: 'chips' })),
+    h('div', { class: 'ggrid', id: 'list' }),
   );
   try {
     await loadGames();
   } catch (err) {
     toast(err.message, true);
   }
+  state.selectedId = null;
   renderList();
-  renderEditor(state.games.find((g) => g.id === state.selectedId) || null);
-  if (!state.selectedId) $('#steam-q')?.focus();
+  renderEditor(null);
 }
 
 // ---------- configurações do site (redes sociais e recursos) ----------
@@ -524,36 +683,93 @@ async function saveSettings(patch) {
   state.settings = await api('/api/admin/settings', { method: 'PUT', body: next });
 }
 
+// Mesmos ícones do site (24x24), para a prévia e os cartões.
+const GLYPHS = {
+  youtube: '<rect x="2.5" y="5.5" width="19" height="13" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 9.2v5.6l5-2.8z"/>',
+  twitch: '<path d="M5 3h15v11l-4 4h-4l-3 3v-3H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M15 7.5v4M11 7.5v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  kick: '<path d="M5 4h4v5l4-5h5l-5.5 6.5L18 20h-5l-4-6v6H5z"/>',
+  instagram: '<rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="7" r="1.2"/>',
+  tiktok: '<path d="M14 4v10.2a3.6 3.6 0 1 1-3.6-3.6M14 4c.3 2.6 2 4.2 4.6 4.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  x: '<path d="M5 4.5l14 15M19 4.5l-14 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  facebook: '<path d="M14 21v-8h2.7l.5-3.2H14V7.9c0-.9.4-1.6 1.7-1.6h1.6V3.5c-.3 0-1.3-.2-2.4-.2-2.5 0-4 1.5-4 4.1v2.4H8v3.2h2.9V21z"/>',
+  threads: '<path d="M16.6 11.2c-.3-3-2-4.6-4.7-4.6-2.6 0-4.4 1.9-4.4 5.4s1.8 5.4 4.6 5.4c2.2 0 3.7-1.2 3.7-2.9 0-1.9-1.8-2.8-4-2.8-1.3 0-2.2.5-2.2 1.4 0 .8.7 1.3 1.7 1.3 1.7 0 2.9-1.2 2.9-3.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  bluesky: '<path d="M12 11.2C10.8 8.8 7.7 5 4.9 4.7 3.4 4.6 3.4 6.2 3.7 8.200c.5 3 2.3 3.8 4.8 3.6-2.7.5-4.1 1.8-2.5 4 2.6 3.2 4.8-.2 6-3.2 1.2 3 3.4 6.4 6 3.2 1.6-2.2.2-3.5-2.5-4 2.5.2 4.3-.6 4.8-3.6.3-2 .3-3.6-1.2-3.5-2.8.3-5.9 4.1-7.1 6.500z"/>',
+  discord: '<path d="M7 6.5c1.6-.8 3.2-1.2 5-1.200s3.4.4 5 1.200c1.6 2.6 2.5 5.4 2.7 8.5-1.3 1-2.7 1.6-4.2 2l-.9-1.600M7 6.500C5.4 9.1 4.5 11.9 4.3 15c1.3 1 2.7 1.6 4.2 2l.9-1.600M8.5 16.200c2.3.7 4.7.7 7 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.3" cy="11.8" r="1.3"/><circle cx="14.7" cy="11.8" r="1.3"/>',
+  telegram: '<path d="M21 4L3.5 11l5 1.800L10 19l3-3.8 4.5 3.300z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 12.800L21 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  steam: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15.2" cy="9.6" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 13l5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="9.5" cy="15.4" r="1.8" fill="none" stroke="currentColor" stroke-width="2"/>',
+  github: '<path d="M9 19c-4 1.2-4-2-6-2.500m12 4.500v-3.100c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.200s-1-.3-3.4 1.300a11.7 11.7 0 0 0-6.2 0C6.6 3.2 5.6 3.5 5.6 3.500a4.3 4.3 0 0 0-.1 3.200A4.6 4.6 0 0 0 4.2 9.900c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  reddit: '<ellipse cx="12" cy="14" rx="7.5" ry="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9.5" cy="13.5" r="1.2"/><circle cx="14.5" cy="13.5" r="1.2"/><path d="M10 16.500c1.2.7 2.8.7 4 0M12 9l1-4 4 1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  spotify: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.5 9.800c3.2-1 6.5-.7 9 .8M8 12.800c2.6-.7 5-.5 7.3.8M8.6 15.600c2-.5 3.8-.3 5.6.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  linkedin: '<rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10.500V16M8 7.800v.1M11.5 16v-5.500M11.5 12.500c0-1.3 1-2.2 2.3-2.2 1.4 0 2.2.9 2.2 2.400V16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  email: '<rect x="3" y="5.5" width="18" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 8l8 5.500L20 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  website: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9S14.5 18.4 12 21c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+};
+const glyphSvg = (network, size = 20) => svgEl(`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">${GLYPHS[network] || GLYPHS.website}</svg>`);
+
+// Valida um link como o servidor faz (para avisar assim que o campo perde o foco, e não só ao salvar).
+function socialProblem(item) {
+  const v = String(item.url || '').trim();
+  if (!v) return '';
+  if (item.network === 'email') return /^(mailto:)?[^\s@<>"',;:()[\]\\]+@[^\s@<>"',;:()[\]\\]+\.[^\s@<>"',;:()[\]\\]{2,}$/i.test(v) ? '' : 'Digite um e-mail válido, ex.: contato@exemplo.com';
+  try { const u = new URL(v); return u.protocol === 'https:' || u.protocol === 'http:' ? '' : 'O endereço precisa começar com https://'; } catch { return 'O endereço precisa começar com https://'; }
+}
+
 async function renderSocialsTab(body) {
   await loadSettings();
   // A ordem da lista é a ordem dos ícones no site.
   let draft = clone(state.settings.socials);
-  const list = h('div', { class: 'links' });
-  const picker = h('select', { class: 'select', 'aria-label': 'Rede social a adicionar' },
-    Object.entries(NETWORK_LABELS).map(([k, v]) => h('option', { value: k }, v)));
+  const list = h('div', { class: 'links links--cards' });
+  const preview = h('div', { class: 'sprev', 'aria-label': 'Prévia dos ícones no site' });
+
+  const bar = saveBar('Salvar redes sociais', 'Links vazios não são salvos nem mostrados no site.', async () => {
+    const clean = draft.filter((d) => d.url.trim());
+    const bad = clean.findIndex((d) => socialProblem(d));
+    if (bad >= 0) { list.querySelectorAll('.scard')[draft.indexOf(clean[bad])]?.querySelector('input')?.focus(); throw new Error(`${NETWORK_LABELS[clean[bad].network]}: ${socialProblem(clean[bad])}`); }
+    await saveSettings({ socials: clean.map((d) => ({ network: d.network, url: d.url.trim(), label: (d.label || '').trim() })) });
+    draft = clone(state.settings.socials);
+    draw();
+    toast('Redes sociais salvas. Aparecem no site em até 1 minuto.');
+  });
+
+  // Prévia: como a faixa de ícones aparece para o visitante.
+  const drawPreview = () => {
+    const ok = draft.filter((d) => d.url.trim() && !socialProblem(d));
+    preview.replaceChildren(...(ok.length
+      ? ok.map((d) => h('span', { class: 'sprev__i', title: d.label || NETWORK_LABELS[d.network] }, glyphSvg(d.network, 20)))
+      : [h('span', { class: 'hint' }, 'Os ícones aparecem aqui conforme você preenche os links.')]));
+  };
 
   const draw = () => {
+    drawPreview();
     if (!draft.length) {
-      list.replaceChildren(h('p', { class: 'empty' }, 'Nenhum link ainda. Escolha uma rede acima e clique em "Adicionar". Os ícones só aparecem no site depois que houver um link aqui.'));
+      list.replaceChildren(h('p', { class: 'empty' }, 'Nenhum link ainda. Toque numa rede acima para adicionar. Os ícones só aparecem no site depois que houver um link aqui.'));
       return;
     }
     list.replaceChildren(
-      ...draft.map((item, i) =>
-        h('div', { class: 'link', draggable: 'false', 'data-i': String(i) },
+      ...draft.map((item, i) => {
+        const name = NETWORK_LABELS[item.network] || item.network;
+        const mail = item.network === 'email';
+        const problem = h('span', { class: 'hint hint--err', role: 'alert', hidden: true });
+        const url = h('input', { class: 'input', type: mail ? 'text' : 'url', inputmode: mail ? 'email' : 'url', placeholder: mail ? 'contato@exemplo.com' : 'https://…', 'aria-label': `Endereço (${name})`, value: mail ? String(item.url || '').replace(/^mailto:/i, '') : item.url,
+          oninput: (e) => { item.url = e.target.value; url.removeAttribute('aria-invalid'); problem.hidden = true; drawPreview(); },
+          onblur: () => { const msg = socialProblem(item); problem.textContent = msg; problem.hidden = !msg; if (msg) url.setAttribute('aria-invalid', 'true'); } });
+        return h('div', { class: 'link scard', draggable: 'false', 'data-i': String(i) },
           h('div', { class: 'link__move' },
-            h('button', { type: 'button', class: 'move', 'aria-label': `Subir ${NETWORK_LABELS[item.network]}`, title: 'Subir', disabled: i === 0, onclick: () => move(i, i - 1) }, '↑'),
+            h('button', { type: 'button', class: 'move', 'aria-label': `Subir ${name}`, title: 'Subir', disabled: i === 0, onclick: () => move(i, i - 1) }, '↑'),
             h('span', { class: 'link__pos', title: 'Arraste para reordenar', onpointerdown: (e) => { e.currentTarget.closest('.link').draggable = true; } }, String(i + 1)),
-            h('button', { type: 'button', class: 'move', 'aria-label': `Descer ${NETWORK_LABELS[item.network]}`, title: 'Descer', disabled: i === draft.length - 1, onclick: () => move(i, i + 1) }, '↓')),
-          h('span', { class: 'link__net' }, NETWORK_LABELS[item.network] || item.network),
-          h('input', { class: 'input', type: item.network === 'email' ? 'text' : 'url', inputmode: item.network === 'email' ? 'email' : 'url', placeholder: item.network === 'email' ? 'contato@exemplo.com' : 'https://…', 'aria-label': `Endereço (${NETWORK_LABELS[item.network]})`, value: item.network === 'email' ? String(item.url || '').replace(/^mailto:/i, '') : item.url, oninput: (e) => { item.url = e.target.value; } }),
+            h('button', { type: 'button', class: 'move', 'aria-label': `Descer ${name}`, title: 'Descer', disabled: i === draft.length - 1, onclick: () => move(i, i + 1) }, '↓')),
+          h('span', { class: 'link__net' }, h('span', { class: 'link__ico' }, glyphSvg(item.network, 20)), name),
+          h('div', { class: 'scard__f' }, url, problem),
           h('input', { class: 'input', type: 'text', maxlength: 40, placeholder: 'Nome (opcional), ex.: Canal de cortes', 'aria-label': 'Nome do link', value: item.label || '', oninput: (e) => { item.label = e.target.value; } }),
-          h('button', { type: 'button', class: 'btn btn--quiet btn--ghost-danger', 'aria-label': `Remover ${NETWORK_LABELS[item.network]}`, onclick: () => { draft.splice(i, 1); draw(); } }, 'Remover'))),
+          h('button', { type: 'button', class: 'btn btn--quiet btn--ghost-danger', 'aria-label': `Remover ${name}`, onclick: () => { draft.splice(i, 1); draw(); bar.mark(); } }, 'Remover'));
+      }),
     );
   };
   const move = (from, to) => {
     if (to < 0 || to >= draft.length || from === to) return;
     draft.splice(to, 0, draft.splice(from, 1)[0]);
     draw();
+    bar.mark();
     list.querySelectorAll('.link')[to]?.querySelector(from < to ? '.move:last-child' : '.move:first-child')?.focus();
   };
   // Arrastar e soltar (mouse): pega pelo número à esquerda.
@@ -562,37 +778,31 @@ async function renderSocialsTab(body) {
   list.addEventListener('dragover', (e) => { if (dragFrom >= 0) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; list.querySelectorAll('.link').forEach((l) => l.classList.toggle('is-over', l === e.target.closest('.link'))); } });
   list.addEventListener('drop', (e) => { e.preventDefault(); const to = Number(e.target.closest('.link')?.dataset.i ?? -1); const from = dragFrom; dragFrom = -1; if (to >= 0 && from >= 0) move(from, to); });
   list.addEventListener('dragend', () => { dragFrom = -1; list.querySelectorAll('.link').forEach((l) => { l.draggable = false; l.classList.remove('is-over'); }); });
-  draw();
 
-  const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
-    save.disabled = true;
-    try {
-      await saveSettings({ socials: draft.map((d) => ({ network: d.network, url: d.url.trim(), label: (d.label || '').trim() })) });
-      draft = clone(state.settings.socials);
-      draw();
-      toast('Redes sociais salvas. Aparecem no site em até 1 minuto.');
-    } catch (err) {
-      toast(err.message, true);
-    } finally {
-      save.disabled = false;
-    }
-  } }, 'Salvar redes sociais');
+  // Adicionar: um botão por rede, com o ícone. Entra logo depois do último link da mesma rede (ou no fim, se for rede nova).
+  const add = (network) => {
+    const at = draft.map((d) => d.network).lastIndexOf(network);
+    const idx = at < 0 ? draft.length : at + 1;
+    draft.splice(idx, 0, { network, url: '', label: '' });
+    draw();
+    bar.mark();
+    const row = list.querySelectorAll('.link')[idx];
+    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    row?.querySelector('input')?.focus({ preventScroll: true });
+  };
+  const nets = h('div', { class: 'netbtns', role: 'group', 'aria-label': 'Adicionar rede social' },
+    Object.entries(NETWORK_LABELS).map(([k, v]) => h('button', { type: 'button', class: 'netbtn', onclick: () => add(k) }, glyphSvg(k, 18), v)));
+  draw();
 
   body.replaceChildren(
     h('section', { class: 'panel' },
-      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Redes sociais'), h('span', { class: 'sub' }, 'Você pode ter vários links da mesma rede, como dois canais do YouTube. A ordem desta lista é a ordem dos ícones no site: use as setas ou arraste pelo número.'))),
-      h('div', { class: 'row row--add' }, picker,
-        h('button', { type: 'button', class: 'btn btn--quiet', onclick: () => {
-          // Entra logo depois do último link da mesma rede (ou no fim, se for uma rede nova).
-          const at = draft.map((d) => d.network).lastIndexOf(picker.value);
-          const idx = at < 0 ? draft.length : at + 1;
-          draft.splice(idx, 0, { network: picker.value, url: '', label: '' });
-          draw();
-          list.querySelectorAll('.link')[idx]?.querySelector('input')?.focus();
-        } }, 'Adicionar')),
-      list,
-      h('div', { class: 'actions' }, h('span', { class: 'hint' }, 'Links vazios não são salvos nem mostrados no site.'), save)),
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Redes sociais'), h('span', { class: 'sub' }, 'Você pode ter vários links da mesma rede, como dois canais do YouTube. A ordem desta lista é a ordem dos ícones no site; use as setas ou arraste pelo número.'))),
+      nets,
+      h('div', { class: 'f' }, h('span', { class: 'legend' }, h('span', null, 'Como aparece no site')), preview),
+      list),
+    bar,
   );
+  watchDirty(list, bar);
 }
 
 // Recursos agrupados por área do site. [chave, título, explicação]
@@ -679,6 +889,7 @@ async function renderPagesTab(body) {
     if (to < 0 || to >= draft.length || from === to) return;
     draft.splice(to, 0, draft.splice(from, 1)[0]);
     draw();
+    bar.mark();
     list.querySelectorAll('.link:not(.link--fixed)')[to]?.querySelector(from < to ? '.move:last-child' : '.move:first-child')?.focus();
   };
   let dragFrom = -1;
@@ -688,48 +899,195 @@ async function renderPagesTab(body) {
   list.addEventListener('dragend', () => { dragFrom = -1; list.querySelectorAll('.link').forEach((l) => { l.draggable = false; l.classList.remove('is-over'); }); });
   draw();
 
-  const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
-    save.disabled = true;
-    try {
-      await saveSettings({ pageOrder: draft });
-      toast('Ordem das páginas salva. Aparece no site em até 1 minuto.');
-    } catch (err) {
-      toast(err.message, true);
-    } finally {
-      save.disabled = false;
-    }
-  } }, 'Salvar ordem');
+  const bar = saveBar('Salvar ordem', 'O menu só aparece no site quando existe pelo menos uma página secundária.', async () => {
+    await saveSettings({ pageOrder: draft });
+    toast('Ordem das páginas salva. Aparece no site em até 1 minuto.');
+  });
 
   body.replaceChildren(
     h('section', { class: 'panel' },
       h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Páginas do site'), h('span', { class: 'sub' }, 'Esta é a ordem do menu que abre ao clicar no nome "Poseidonkk", ao lado da logo. As páginas secundárias são encontradas sozinhas: basta existir um arquivo da página no site. A biblioteca é a página inicial e fica sempre em primeiro. Use as setas ou arraste pelo número.'))),
       data.problem && h('p', { class: 'form-error' }, data.problem),
       !data.pages.length && !data.problem && h('p', { class: 'empty' }, 'O site ainda não tem páginas secundárias. Quando uma for publicada, ela aparece aqui e o nome ao lado da logo vira um menu.'),
-      list,
-      h('div', { class: 'actions' }, h('span', { class: 'hint' }, 'O menu só aparece no site quando existe pelo menos uma página secundária.'), save)),
+      list),
+    bar,
   );
 }
+
+const FEATURE_DEFAULTS = { collapseDelays: { controls: 1.1, search: 2.5, accent: 0.8 }, glowBoost: 3 };
 
 async function renderFeaturesTab(body) {
   await loadSettings();
   const draft = { ...state.settings.features };
-  const delays = { controls: 1.1, search: 2.5, accent: 0.8, ...(state.settings.collapseDelays || {}) };
-  const misc = { glowBoost: state.settings.glowBoost ?? 3 };
+  const delays = { ...FEATURE_DEFAULTS.collapseDelays, ...(state.settings.collapseDelays || {}) };
+  const misc = { glowBoost: state.settings.glowBoost ?? FEATURE_DEFAULTS.glowBoost };
   const wish = { url: state.settings.wishlistUrl ?? '' };
-  const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
-    save.disabled = true;
-    try {
-      await saveSettings({ features: draft, wishlistUrl: wish.url, collapseDelays: { controls: Number(delays.controls), search: Number(delays.search), accent: Number(delays.accent) }, glowBoost: Number(misc.glowBoost) });
-      toast('Recursos salvos. Aparecem no site em até 1 minuto.');
-    } catch (err) {
-      toast(err.message, true);
-    } finally {
-      save.disabled = false;
-    }
-  } }, 'Salvar recursos');
+  const total = FEATURE_GROUPS.reduce((n, g) => n + g.items.length, 0);
 
-  // Busca os requisitos dos jogos já cadastrados (em lotes de 20; clique de novo enquanto houver restantes).
-  const reqMsg = h('span', { class: 'hint', role: 'status' });
+  const bar = saveBar('Salvar recursos', 'As mudanças só valem depois de salvar.', async () => {
+    await saveSettings({ features: draft, wishlistUrl: wish.url, collapseDelays: { controls: Number(delays.controls), search: Number(delays.search), accent: Number(delays.accent) }, glowBoost: Number(misc.glowBoost) });
+    toast('Recursos salvos. Aparecem no site em até 1 minuto.');
+  });
+
+  const wishInput = h('input', { class: 'input', type: 'url', inputmode: 'url', placeholder: 'https://store.steampowered.com/wishlist/id/seu-perfil/', value: wish.url, oninput: (e) => { wish.url = e.target.value; } });
+  const summary = h('span', { class: 'sub', 'aria-live': 'polite' });
+  const empty = h('p', { class: 'empty', hidden: true }, 'Nenhum recurso com esse nome.');
+  const groups = []; // { sec, head, id, rows, count, g }
+  const collapsed = () => { try { return new Set(JSON.parse(localStorage.getItem('pk-admin-collapsed') || '[]')); } catch { return new Set(); } };
+  const toggle = (sec, head, id, silent = false) => {
+    const closed = !sec.classList.contains('is-collapsed');
+    sec.classList.toggle('is-collapsed', closed);
+    head.setAttribute('aria-expanded', String(!closed));
+    if (silent) return;
+    const set = collapsed();
+    closed ? set.add(id) : set.delete(id);
+    try { localStorage.setItem('pk-admin-collapsed', JSON.stringify([...set])); } catch { /* modo privado */ }
+  };
+  const setAll = (close) => groups.forEach(({ sec, head, id }) => { if (sec.classList.contains('is-collapsed') !== close) toggle(sec, head, id); });
+  const refresh = () => {
+    let on = 0;
+    for (const grp of groups) {
+      const n = grp.g.items.filter(([key]) => draft[key] !== false).length;
+      on += n;
+      grp.count.textContent = `${n} de ${grp.g.items.length} ativos`;
+      grp.count.classList.toggle('is-partial', n < grp.g.items.length);
+      if (grp.g.master) grp.rows.forEach((r) => r.node.classList.toggle('is-off', draft[grp.g.master] === false && r.key !== grp.g.master));
+    }
+    summary.textContent = `${on} de ${total} recursos ativos${on < total ? ` · ${total - on} desligado${total - on === 1 ? '' : 's'}` : ''}`;
+  };
+  const group = (g) => {
+    const rows = g.items.map(([key, title, text, spec]) => {
+      const input = h('input', { type: 'checkbox', checked: draft[key] !== false, 'data-key': key, onchange: (e) => { draft[key] = e.target.checked; refresh(); } });
+      const sw = h('label', { class: `switch${g.master && key !== g.master ? ' switch--sub' : ''}` }, input, h('span', { class: 'switch__ui', 'aria-hidden': 'true' }), h('span', { class: 'switch__txt' }, h('b', null, title), h('span', null, text)));
+      const hay = norm(`${title} ${text}`);
+      if (!spec) return { key, hay, input, node: sw };
+      const fields = (Array.isArray(spec) ? spec : [spec]).map((f) => (typeof f === 'string' ? { obj: delays, key: f, label: 'Fica aberto depois que o mouse sai:', unit: 'segundos', min: 0.2, max: 30, step: 0.1 } : { obj: misc, ...f }));
+      const inputs = fields.map((f) => h('label', { class: 'delay' }, h('span', null, f.label), h('input', { class: 'input input--num', type: 'number', min: String(f.min), max: String(f.max), step: String(f.step), inputmode: 'decimal', 'aria-label': `${f.label} ${title}`, 'data-num': `${f.obj === delays ? 'd' : 'm'}:${f.key}`, value: String(f.obj[f.key]), oninput: (e) => { f.obj[f.key] = e.target.value; } }), h('span', null, f.unit)));
+      return { key, hay, input, node: h('div', { class: 'switchrow' }, sw, ...inputs) };
+    });
+    const id = `fg-${g.title}`;
+    const sec = h('section', { class: 'panel fgroup' });
+    const count = h('span', { class: 'fgroup__count' });
+    const head = h('button', { type: 'button', class: 'fgroup__head', 'aria-expanded': 'true', onclick: () => toggle(sec, head, id) },
+      h('div', null, h('h2', null, g.title), h('span', { class: 'sub' }, g.text)),
+      count,
+      h('span', { class: 'fgroup__chev', 'aria-hidden': 'true' }));
+    sec.append(head);
+    sec.append(h('div', { class: 'fgroup__body' },
+      h('div', { class: 'switches' }, rows.map((r) => r.node)),
+      g.wishlistUrl && h('div', { class: 'f' },
+        h('label', { class: 'legend' }, h('span', null, 'Endereço da sua lista de desejos na Steam')),
+        wishInput,
+        h('p', { class: 'hint' }, 'O botão "Ver na Steam" leva para este link, para quem quiser presentear. Deixe vazio para não mostrar o botão.'))));
+    groups.push({ sec, head, id, rows, count, g });
+    if (collapsed().has(id)) toggle(sec, head, id, true);
+    return sec;
+  };
+
+  // Busca: mostra só os recursos que combinam (e abre os grupos enquanto houver texto).
+  const search = h('input', { class: 'input', type: 'search', placeholder: 'Buscar recurso…', 'aria-label': 'Buscar recurso', oninput: () => {
+    const q = norm(search.value.trim());
+    let any = false;
+    for (const grp of groups) {
+      let hit = 0;
+      for (const r of grp.rows) { const show = !q || r.hay.includes(q) || norm(grp.g.title).includes(q); r.node.hidden = !show; if (show) hit++; }
+      grp.sec.hidden = hit === 0;
+      grp.sec.classList.toggle('is-searching', !!q);
+      if (hit) any = true;
+    }
+    empty.hidden = any;
+  } });
+
+  const restore = h('button', { type: 'button', class: 'btn btn--quiet btn--sm', onclick: async () => {
+    if (!(await confirmDialog('Restaurar padrões?', 'Liga todos os recursos e volta os tempos e a intensidade do fundo ao valor original. O endereço da lista de desejos não muda. Nada é salvo até você clicar em "Salvar recursos".', 'Restaurar'))) return;
+    for (const grp of groups) for (const r of grp.rows) { draft[r.key] = true; r.input.checked = true; }
+    Object.assign(delays, FEATURE_DEFAULTS.collapseDelays); misc.glowBoost = FEATURE_DEFAULTS.glowBoost;
+    body.querySelectorAll('[data-num]').forEach((el) => { const [o, k] = el.dataset.num.split(':'); el.value = String((o === 'd' ? delays : misc)[k]); });
+    refresh();
+    bar.mark();
+  } }, 'Restaurar padrões');
+
+  const secs = FEATURE_GROUPS.map(group);
+  refresh();
+  body.replaceChildren(
+    h('div', { class: 'fgroups' },
+      h('div', { class: 'ftools' },
+        h('div', { class: 'ftools__find' }, search, summary),
+        h('div', { class: 'row row--tools' },
+          h('button', { type: 'button', class: 'btn btn--quiet btn--sm', onclick: () => setAll(true) }, 'Recolher tudo'),
+          h('button', { type: 'button', class: 'btn btn--quiet btn--sm', onclick: () => setAll(false) }, 'Expandir tudo'),
+          restore)),
+      secs, empty, bar),
+  );
+  for (const t of ['input', 'change']) body.addEventListener(t, (e) => { if (e.target !== search) bar.mark(); });
+}
+
+// Sincroniza as horas jogadas (usado pelo botão da aba Jogos e pelo da aba Steam).
+async function syncHours(btn, msg) {
+  btn.disabled = true;
+  if (msg) msg.textContent = 'Sincronizando…';
+  try {
+    const r = await api('/api/steam/sync-hours', { method: 'POST' });
+    if (!r.configured) {
+      toast('Falta configurar STEAM_API_KEY e STEAM_ID no Worker (veja o tutorial).', true);
+      if (msg) msg.textContent = 'Falta configurar STEAM_API_KEY e STEAM_ID no Worker.';
+    } else {
+      const text = `${r.updated} atualizado(s) de ${r.checked} jogo(s) com sincronização automática.`;
+      state.lastSync = { at: new Date(), text };
+      toast(`Horas sincronizadas: ${text}`);
+      if (msg) msg.textContent = `Última sincronização às ${state.lastSync.at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}: ${text}`;
+    }
+    await loadGames();
+    renderList();
+    if (state.selectedId && !state.dirty) renderEditor(state.games.find((g) => g.id === state.selectedId) || null);
+  } catch (err) {
+    toast(err.message, true);
+    if (msg) msg.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ---------- conta Steam ----------
+async function renderSteamTab(body) {
+  const [st] = await Promise.all([api('/api/admin/steam'), state.games.length ? null : loadGames().catch(() => {})]);
+  const input = h('input', { class: 'input', type: 'text', placeholder: 'https://steamcommunity.com/id/seu-nome', 'aria-label': 'Link do seu perfil da Steam', autocomplete: 'off', spellcheck: 'false' });
+  const msg = h('p', { class: 'hint', role: 'status' });
+
+  const send = async (profile, okText) => {
+    msg.textContent = '';
+    try {
+      state.steam = await api('/api/admin/steam', { method: 'PUT', body: { profile } });
+      toast(okText);
+      await renderSteamTab(body);
+    } catch (err) {
+      msg.textContent = err.message;
+      toast(err.message, true);
+    }
+  };
+
+  const linked = st.steamId
+    ? h('div', { class: 'steamacc' },
+        st.avatar && h('img', { class: 'steamacc__avatar', src: st.avatar, alt: '', referrerpolicy: 'no-referrer' }),
+        h('div', null,
+          h('b', null, st.name || 'Conta vinculada'),
+          h('span', { class: 'sub' }, `SteamID ${st.steamId} · ${st.source === 'panel' ? 'vinculada pelo painel' : 'vem do arquivo de configuração (STEAM_ID)'}`)))
+    : h('p', { class: 'empty' }, 'Nenhuma conta vinculada ainda.');
+
+  // Checklist: o que falta para a sincronização de horas funcionar.
+  const check = (ok, title, detail) => h('li', { class: `check-i${ok === true ? ' is-ok' : ok === false ? ' is-bad' : ' is-unk'}` },
+    h('span', { class: 'check-i__ico', 'aria-hidden': 'true' }, ok === true ? '✓' : ok === false ? '!' : '?'), h('div', null, h('b', null, title), h('span', null, detail)));
+  const withId = state.games.filter((g) => g.steam_app_id).length;
+  const auto = state.games.filter((g) => g.hours_source === 'steam').length;
+  const checklist = h('ul', { class: 'checklist' },
+    check(st.hasKey, 'Chave da Steam no Worker', st.hasKey ? 'STEAM_API_KEY configurada.' : 'Falta configurar STEAM_API_KEY no Worker (veja o tutorial). Sem ela a sincronização de horas não funciona.'),
+    check(!!st.steamId, 'Conta vinculada', st.steamId ? 'Pronto.' : 'Cole o link do seu perfil abaixo.'),
+    check(st.steamId && st.hasKey ? (st.visible === true ? true : st.visible === false ? false : null) : null, 'Perfil público', st.visible === false ? 'A Steam só libera a biblioteca e as horas se o perfil e "Detalhes dos jogos" estiverem públicos.' : st.visible === true ? 'Público. Confira também se "Detalhes dos jogos" está público.' : 'Vincule a conta e configure a chave para verificar.'),
+    check(auto > 0 ? true : null, 'Jogos com horas automáticas', `${auto} de ${state.games.length} jogos usam as horas da Steam (${withId} têm Steam App ID). Ligue "Atualizar as horas pela Steam" no painel do jogo.`));
+
+  const syncMsg = h('p', { class: 'hint', role: 'status' }, state.lastSync ? `Última sincronização às ${state.lastSync.at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}: ${state.lastSync.text}` : '');
+  const syncBtn = h('button', { type: 'button', class: 'btn', onclick: () => syncHours(syncBtn, syncMsg) }, 'Sincronizar horas agora');
+  const reqMsg = h('p', { class: 'hint', role: 'status' });
   const reqBtn = h('button', { type: 'button', class: 'btn btn--quiet', onclick: async () => {
     reqBtn.disabled = true;
     reqMsg.textContent = 'Buscando na Steam…';
@@ -745,14 +1103,83 @@ async function renderFeaturesTab(body) {
     }
   } }, 'Buscar requisitos e capturas dos jogos');
 
-  // Backup: baixa tudo em um arquivo JSON ou restaura de um arquivo (sem apagar o que já existe).
-  const bkMsg = h('span', { class: 'hint', role: 'status' });
-  const exportBtn = h('button', { type: 'button', class: 'btn btn--quiet', onclick: async () => {
+  body.replaceChildren(
+    h('section', { class: 'panel' },
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Conta Steam'), h('span', { class: 'sub' }, 'Usada para sincronizar as horas jogadas.'))),
+      linked,
+      checklist,
+      h('div', { class: 'row' }, input,
+        h('button', { type: 'button', class: 'btn', onclick: () => send(input.value, 'Conta Steam vinculada.') }, 'Vincular')),
+      msg,
+      h('div', { class: 'actions' },
+        h('span', { class: 'hint' }, 'Cole o link do perfil, o nome do perfil ou o SteamID. "Entrar com a Steam" só confirma que a conta é sua e pega o ID; não dá acesso a dados privados.'),
+        h('div', { class: 'row' },
+          h('a', { class: 'btn btn--quiet', href: '/api/admin/steam/login' }, 'Entrar com a Steam'),
+          st.source === 'panel' && h('button', { type: 'button', class: 'btn btn--quiet btn--ghost-danger', onclick: () => send('', 'Conta desvinculada.') }, 'Desvincular')))),
+    h('section', { class: 'panel' },
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Sincronização'), h('span', { class: 'sub' }, 'Traz as horas jogadas da Steam para os jogos marcados com horas automáticas.'))),
+      h('div', { class: 'row row--req' }, syncBtn), syncMsg),
+    h('section', { class: 'panel' },
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Requisitos de sistema e capturas de tela'), h('span', { class: 'sub' }, 'Busca na Steam o que ainda falta nos jogos já cadastrados (em lotes de 20; clique de novo enquanto houver restantes).'))),
+      h('div', { class: 'row row--req' }, reqBtn), reqMsg),
+  );
+}
+
+const SITE_URL = 'https://poseidonkk.github.io/poseidonkk/'; // endereço público do site (usado no link "não contar minhas visitas")
+
+async function renderVisitsTab(body) {
+  const days = state.range || 30;
+  const v = await api(`/api/admin/visits?days=${days}`);
+  const max = Math.max(1, ...v.series.map((d) => d.views));
+  const fmtDay = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  const tile = (label, d, extra) => h('div', { class: 'tile' }, h('span', null, label), h('b', null, String(d.views)), h('small', null, `${d.uniques} ${d.uniques === 1 ? 'visitante' : 'visitantes'}`), extra);
+  // Comparação com o período anterior do mesmo tamanho.
+  const delta = v.prev.views === 0 ? (v.period.views > 0 ? { text: 'novo', cls: 'is-up' } : null)
+    : (() => { const pct = Math.round(((v.period.views - v.prev.views) / v.prev.views) * 100); return { text: `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}% vs. período anterior`, cls: pct > 0 ? 'is-up' : pct < 0 ? 'is-down' : '' }; })();
+  const range = h('div', { class: 'subnav subnav--sm', role: 'group', 'aria-label': 'Período' },
+    [[7, '7 dias'], [30, '30 dias'], [90, '90 dias']].map(([n, label]) =>
+      h('button', { type: 'button', class: 'subnav__btn', 'aria-pressed': String(n === days), onclick: () => { state.range = n; renderVisitsTab(body); } }, label)));
+  const link = `${SITE_URL}?naocontar`;
+  const mid = v.series[Math.floor(v.series.length / 2)];
+  body.replaceChildren(
+    h('section', { class: 'panel' },
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Visitas ao site'), h('span', { class: 'sub' }, 'Contagem simples e anônima, sem cookies. Guarda só números por dia.')), range),
+      h('div', { class: 'tiles' },
+        tile('Hoje', v.today), tile('Últimos 7 dias', v.last7), tile('Últimos 30 dias', v.last30),
+        tile(`Neste período (${days} dias)`, v.period, delta && h('small', { class: `delta ${delta.cls}` }, delta.text)),
+        v.best && h('div', { class: 'tile' }, h('span', null, 'Melhor dia do período'), h('b', null, String(v.best.views)), h('small', null, fmtDay(v.best.day))),
+        tile('Desde o início', v.total)),
+      h('div', { class: 'chartwrap' }, h('span', { class: 'chart__max', 'aria-hidden': 'true' }, `máx. ${max}`), h('div', { class: `chart${days > 30 ? ' chart--dense' : ''}`, role: 'img', 'aria-label': `Visitas por dia nos últimos ${days} dias` },
+        v.series.map((d) => h('div', { class: 'chart__col', title: `${fmtDay(d.day)}: ${d.views} visita(s), ${d.uniques} visitante(s)` },
+          h('span', { class: 'chart__bar', style: `height:${Math.max(d.views ? 4 : 1, (d.views / max) * 100)}%` }))))),
+      h('div', { class: 'chart__axis' }, h('span', null, fmtDay(v.series[0].day)), h('span', null, fmtDay(mid.day)), h('span', null, 'Hoje')),
+      h('p', { class: 'hint' }, '"Visitas" conta cada vez que alguém abre o site (uma por sessão do navegador). "Visitantes" conta cada navegador uma vez por dia.')),
+    h('section', { class: 'panel' },
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Não contar as minhas visitas'), h('span', { class: 'sub' }, 'Abra este link uma vez em cada navegador ou aparelho seu. Ele fica marcado e deixa de contar.'))),
+      h('div', { class: 'row row--req' },
+        h('a', { class: 'btn btn--quiet', href: link, target: '_blank', rel: 'noopener' }, 'Abrir o site sem contar'),
+        h('code', { class: 'code' }, link)),
+      h('p', { class: 'hint' }, 'Para voltar a contar neste navegador, abra o site com ?contar no final do endereço. O link só afeta o navegador onde foi aberto.')),
+  );
+}
+
+// ---------- backup ----------
+async function renderBackupTab(body) {
+  const bkMsg = h('p', { class: 'hint', role: 'status' });
+  let last = null;
+  try { last = localStorage.getItem('pk-last-backup'); } catch { /* modo privado */ }
+  const days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null;
+  const when = h('p', { class: `notice${days == null || days > 30 ? '' : ' notice--ok'}` },
+    days == null ? 'Nenhum backup baixado por este navegador ainda. Baixe um agora e guarde o arquivo em outro lugar.'
+      : days === 0 ? 'Último backup baixado por este navegador: hoje.'
+      : `Último backup baixado por este navegador: há ${days} dia${days === 1 ? '' : 's'}${days > 30 ? '. Faz tempo: vale baixar outro.' : '.'}`);
+  const exportBtn = h('button', { type: 'button', class: 'btn', onclick: async () => {
     exportBtn.disabled = true;
     bkMsg.textContent = 'Gerando backup…';
     try {
       const data = await api('/api/admin/export');
       downloadJson(`poseidonkk-backup-${new Date().toISOString().slice(0, 10)}.json`, data);
+      try { localStorage.setItem('pk-last-backup', new Date().toISOString()); } catch { /* modo privado */ }
       bkMsg.textContent = `Backup baixado: ${data.games.length} jogos, redes sociais e recursos.`;
     } catch (err) {
       bkMsg.textContent = err.message;
@@ -779,130 +1206,15 @@ async function renderFeaturesTab(body) {
     }
   } });
   const importBtn = h('button', { type: 'button', class: 'btn btn--quiet', onclick: () => file.click() }, 'Importar backup…');
-
-  const wishInput = h('input', { class: 'input', type: 'url', inputmode: 'url', placeholder: 'https://store.steampowered.com/wishlist/id/seu-perfil/', value: wish.url, oninput: (e) => { wish.url = e.target.value.trim(); } });
-
-  // Grupos recolhíveis (a escolha fica salva neste navegador).
-  const groups = [];
-  const collapsed = () => { try { return new Set(JSON.parse(localStorage.getItem('pk-admin-collapsed') || '[]')); } catch { return new Set(); } };
-  const toggle = (sec, head, id, silent = false) => {
-    const closed = !sec.classList.contains('is-collapsed');
-    sec.classList.toggle('is-collapsed', closed);
-    head.setAttribute('aria-expanded', String(!closed));
-    if (silent) return;
-    const set = collapsed();
-    closed ? set.add(id) : set.delete(id);
-    try { localStorage.setItem('pk-admin-collapsed', JSON.stringify([...set])); } catch { /* modo privado */ }
-  };
-  const setAll = (close) => groups.forEach(([sec, head, id]) => { if (sec.classList.contains('is-collapsed') !== close) toggle(sec, head, id); });
-  const group = (g) => {
-    const rows = g.items.map(([key, title, text, spec]) => {
-      const input = h('input', { type: 'checkbox', checked: draft[key] !== false, onchange: (e) => { draft[key] = e.target.checked; if (g.master) syncMaster(); } });
-      const sw = h('label', { class: `switch${g.master && key !== g.master ? ' switch--sub' : ''}` }, input, h('span', { class: 'switch__ui', 'aria-hidden': 'true' }), h('span', { class: 'switch__txt' }, h('b', null, title), h('span', null, text)));
-      if (!spec) return { key, node: sw };
-      const fields = (Array.isArray(spec) ? spec : [spec]).map((f) => (typeof f === 'string' ? { obj: delays, key: f, label: 'Fica aberto depois que o mouse sai:', unit: 'segundos', min: 0.2, max: 30, step: 0.1 } : { obj: misc, ...f }));
-      const inputs = fields.map((f) => h('label', { class: 'delay' }, h('span', null, f.label), h('input', { class: 'input input--num', type: 'number', min: String(f.min), max: String(f.max), step: String(f.step), inputmode: 'decimal', 'aria-label': `${f.label} ${title}`, value: String(f.obj[f.key]), oninput: (e) => { f.obj[f.key] = e.target.value; } }), h('span', null, f.unit)));
-      return { key, node: h('div', { class: 'switchrow' }, sw, ...inputs) };
-    });
-    const syncMaster = () => rows.forEach((r) => r.node.classList.toggle('is-off', draft[g.master] === false && r.key !== g.master));
-    if (g.master) syncMaster();
-    const id = `fg-${g.title}`;
-    const sec = h('section', { class: 'panel fgroup' });
-    const head = h('button', { type: 'button', class: 'fgroup__head', 'aria-expanded': 'true', onclick: () => toggle(sec, head, id) },
-      h('div', null, h('h2', null, g.title), h('span', { class: 'sub' }, g.text)),
-      h('span', { class: 'fgroup__chev', 'aria-hidden': 'true' }));
-    sec.append(head);
-    sec.append(h('div', { class: 'fgroup__body' },
-      h('div', { class: 'switches' }, rows.map((r) => r.node)),
-      g.wishlistUrl && h('div', { class: 'f' },
-        h('label', { class: 'legend' }, h('span', null, 'Endereço da sua lista de desejos na Steam')),
-        wishInput,
-        h('p', { class: 'hint' }, 'O botão "Ver na Steam" leva para este link, para quem quiser presentear. Deixe vazio para não mostrar o botão.'))));
-    groups.push([sec, head, id]);
-    if (collapsed().has(id)) toggle(sec, head, id, true);
-    return sec;
-  };
-
-  body.replaceChildren(
-    h('div', { class: 'fgroups' },
-      h('div', { class: 'row row--tools' },
-        h('button', { type: 'button', class: 'btn btn--quiet btn--sm', onclick: () => setAll(true) }, 'Recolher tudo'),
-        h('button', { type: 'button', class: 'btn btn--quiet btn--sm', onclick: () => setAll(false) }, 'Expandir tudo')),
-      FEATURE_GROUPS.map(group),
-      h('section', { class: 'panel fgroup' },
-        h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Dados e manutenção'), h('span', { class: 'sub' }, 'Ferramentas gerais, que não mudam o visual do site.'))),
-        h('div', { class: 'f' }, h('span', { class: 'legend' }, h('span', null, 'Requisitos de sistema e capturas de tela')),
-          h('div', { class: 'row row--req' }, reqBtn, reqMsg)),
-        h('div', { class: 'f' }, h('span', { class: 'legend' }, h('span', null, 'Backup do catálogo')),
-          h('p', { class: 'hint' }, 'O arquivo guarda todos os jogos (com nota, comentário e resenha), as redes sociais e os recursos. Guarde uma cópia de vez em quando.'),
-          h('label', { class: 'check' }, restoreSettings, 'Ao importar, restaurar também redes sociais e recursos do arquivo'),
-          h('div', { class: 'row row--req' }, exportBtn, importBtn, file, bkMsg))),
-      h('div', { class: 'actions actions--sticky' }, h('span', { class: 'hint' }, 'As mudanças só valem depois de salvar.'), save)),
-  );
-}
-
-// ---------- conta Steam ----------
-async function renderSteamTab(body) {
-  const st = await api('/api/admin/steam');
-  const input = h('input', { class: 'input', type: 'text', placeholder: 'https://steamcommunity.com/id/seu-nome', 'aria-label': 'Link do seu perfil da Steam', autocomplete: 'off', spellcheck: 'false' });
-  const msg = h('p', { class: 'hint', role: 'status' });
-
-  const send = async (profile, okText) => {
-    msg.textContent = '';
-    try {
-      state.steam = await api('/api/admin/steam', { method: 'PUT', body: { profile } });
-      toast(okText);
-      await renderSteamTab(body);
-    } catch (err) {
-      msg.textContent = err.message;
-      toast(err.message, true);
-    }
-  };
-
-  const linked = st.steamId
-    ? h('div', { class: 'steamacc' },
-        st.avatar && h('img', { class: 'steamacc__avatar', src: st.avatar, alt: '', referrerpolicy: 'no-referrer' }),
-        h('div', null,
-          h('b', null, st.name || 'Conta vinculada'),
-          h('span', { class: 'sub' }, `SteamID ${st.steamId} · ${st.source === 'panel' ? 'vinculada pelo painel' : 'vem do arquivo de configuração (STEAM_ID)'}`)))
-    : h('p', { class: 'empty' }, 'Nenhuma conta vinculada ainda.');
-
-  const notes = [
-    !st.hasKey && 'A chave da Steam (STEAM_API_KEY) não está configurada no Worker. Sem ela, a sincronização de horas não funciona e só dá para vincular com o link que tem o número do perfil.',
-    st.steamId && st.hasKey && st.visible === false && 'O perfil aparece como privado para a Steam. A Steam só libera a biblioteca e as horas se o perfil estiver público e "Detalhes dos jogos" estiver público (em Steam › Privacidade).',
-    st.steamId && st.hasKey && st.visible === true && 'Perfil público: a sincronização de horas deve funcionar. Confira também se "Detalhes dos jogos" está público.',
-  ].filter(Boolean);
-
   body.replaceChildren(
     h('section', { class: 'panel' },
-      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Conta Steam'), h('span', { class: 'sub' }, 'Usada para sincronizar as horas jogadas. Não precisa mais editar o STEAM_ID no arquivo de configuração.'))),
-      linked,
-      notes.map((n) => h('p', { class: 'notice' }, n)),
-      h('div', { class: 'row' }, input,
-        h('button', { type: 'button', class: 'btn', onclick: () => send(input.value, 'Conta Steam vinculada.') }, 'Vincular')),
-      msg,
-      h('div', { class: 'actions' },
-        h('span', { class: 'hint' }, 'Cole o link do perfil, o nome do perfil ou o SteamID. "Entrar com a Steam" só confirma que a conta é sua e pega o ID; não dá acesso a dados privados.'),
-        h('div', { class: 'row' },
-          h('a', { class: 'btn btn--quiet', href: '/api/admin/steam/login' }, 'Entrar com a Steam'),
-          st.source === 'panel' && h('button', { type: 'button', class: 'btn btn--quiet btn--ghost-danger', onclick: () => send('', 'Conta desvinculada.') }, 'Desvincular')))),
-  );
-}
-
-async function renderVisitsTab(body) {
-  const v = await api('/api/admin/visits');
-  const max = Math.max(1, ...v.series.map((d) => d.views));
-  const tile = (label, d) => h('div', { class: 'tile' }, h('span', null, label), h('b', null, String(d.views)), h('small', null, `${d.uniques} ${d.uniques === 1 ? 'visitante' : 'visitantes'}`));
-  const fmtDay = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
-  body.replaceChildren(
-    h('section', { class: 'panel' },
-      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Visitas ao site'), h('span', { class: 'sub' }, 'Contagem simples e anônima, sem cookies. Guarda só números por dia.'))),
-      h('div', { class: 'tiles' }, tile('Hoje', v.today), tile('Últimos 7 dias', v.last7), tile('Últimos 30 dias', v.last30), tile('Desde o início', v.total)),
-      h('div', { class: 'chartwrap' }, h('span', { class: 'chart__max', 'aria-hidden': 'true' }, `máx. ${max}`), h('div', { class: 'chart', role: 'img', 'aria-label': `Visitas por dia nos últimos 30 dias, máximo ${max}` },
-        v.series.map((d) => h('div', { class: 'chart__col', title: `${fmtDay(d.day)}: ${d.views} visita(s), ${d.uniques} visitante(s)` },
-          h('span', { class: 'chart__bar', style: `height:${Math.max(d.views ? 4 : 1, (d.views / max) * 100)}%` }))))),
-      h('div', { class: 'chart__axis' }, h('span', null, fmtDay(v.series[0].day)), h('span', null, 'Hoje')),
-      h('p', { class: 'hint' }, '"Visitas" conta cada vez que alguém abre o site (uma por sessão do navegador). "Visitantes" conta cada navegador uma vez por dia. As suas próprias visitas também entram na conta.')),
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Backup do catálogo'), h('span', { class: 'sub' }, 'O arquivo guarda todos os jogos (com nota, comentário e resenha), as redes sociais e os recursos. Guarde uma cópia de vez em quando.'))),
+      when,
+      h('div', { class: 'row row--req' }, exportBtn),
+      h('div', { class: 'f' }, h('span', { class: 'legend' }, h('span', null, 'Restaurar de um arquivo')),
+        h('label', { class: 'check' }, restoreSettings, 'Ao importar, restaurar também redes sociais e recursos do arquivo'),
+        h('div', { class: 'row row--req' }, importBtn, file)),
+      bkMsg),
   );
 }
 
@@ -925,8 +1237,12 @@ async function start() {
     if (me.authenticated) {
       state.user = me.login;
       const steamResult = new URLSearchParams(location.search).get('steam');
-      const fromHash = location.hash.slice(1);
+      const [hTab, hSub] = location.hash.slice(1).split('/');
+      const [legacyTab, legacySub] = LEGACY[hTab] || [];
+      const fromHash = legacyTab || hTab;
       if (TABS.some(([id]) => id === fromHash)) state.tab = fromHash;
+      const wantSub = legacySub || hSub;
+      if (SUBS[fromHash]?.some(([id]) => id === wantSub)) state.sub[fromHash] = wantSub;
       history.replaceState(null, '', location.pathname);
       if (steamResult) state.tab = 'steam';
       await renderDashboard();
