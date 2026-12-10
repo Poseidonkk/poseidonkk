@@ -5,7 +5,7 @@
 
 import { HttpError } from './http.js';
 import { getLinkedSteam } from './steam-link.js';
-import { ensureGameColumns, cleanShotUrls } from './games.js';
+import { ensureGameColumns, cleanShotUrls, getGame, applySteamData } from './games.js';
 
 const UA = { 'user-agent': 'Poseidonkk/1.0 (biblioteca pessoal)' };
 const cached = (ttl) => ({ headers: UA, cf: { cacheTtl: ttl, cacheEverything: true } });
@@ -172,4 +172,14 @@ export async function syncRequirements(env) {
   if (stmts.length) await env.DB.batch(stmts);
   const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM games WHERE steam_app_id IS NOT NULL AND (requirements IS NULL OR screenshots IS NULL)').first();
   return { checked: results.length, found, remaining: left?.n ?? 0 };
+}
+
+// Busca de novo os dados do jogo na Steam e grava só o que mudou (veja applySteamData).
+export async function refreshGame(env, id) {
+  const game = await getGame(env.DB, id);
+  if (!game) throw new HttpError(404, 'Jogo não encontrado.');
+  if (!game.steam_app_id) throw new HttpError(400, 'Este jogo não tem Steam App ID.');
+  const app = await getApp(env, game.steam_app_id);
+  const changed = await applySteamData(env.DB, game, app);
+  return { changed, game: await getGame(env.DB, id) };
 }

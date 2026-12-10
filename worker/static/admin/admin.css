@@ -388,3 +388,22 @@ html.is-locked { overflow: hidden; }
 .chart__axis { padding-inline: 12px; }
 .code { display: inline-block; padding: 8px 12px; border-radius: 10px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--text-2); overflow-wrap: anywhere; user-select: all; }
 .notice--ok { background: rgba(74, 222, 128, 0.08); box-shadow: inset 0 0 0 1px rgba(74, 222, 128, 0.3); }
+
+/* ---- redes sociais: prévia selecionável e arrastável ---- */
+.sprev__i { border: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; transition: box-shadow 150ms var(--ease), transform 150ms var(--ease), opacity 150ms var(--ease); }
+.sprev__i:active { cursor: grabbing; }
+.sprev__i.is-off { opacity: 0.45; box-shadow: inset 0 0 0 1px var(--line-strong); border-style: dashed; }
+.sprev__i.is-sel { box-shadow: 0 0 0 2px var(--accent), 0 0 18px rgba(47, 123, 255, 0.35); opacity: 1; color: var(--cyan); }
+.sprev__i.is-dragging, .link.is-dragging { position: relative; z-index: 5; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 0 2px var(--accent); transition: none; cursor: grabbing; opacity: 0.95; }
+.sprev__i.is-before { box-shadow: -4px 0 0 var(--cyan); } .sprev__i.is-after { box-shadow: 4px 0 0 var(--cyan); }
+.link.is-before { box-shadow: 0 -3px 0 var(--cyan); } .link.is-after { box-shadow: 0 3px 0 var(--cyan); }
+.link.is-sel { box-shadow: 0 0 0 2px var(--accent); }
+.scard { cursor: grab; }
+.scard input, .scard button { cursor: auto; } .scard button { cursor: pointer; }
+.link__move, .link__net { touch-action: none; user-select: none; -webkit-user-select: none; }
+body.is-sorting { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+body.is-sorting * { cursor: grabbing !important; }
+.selbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 12px; border-radius: 14px; background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
+.selbar[hidden] { display: none; }
+.selbar__t { flex: 1 1 200px; font-size: 13px; color: var(--text-2); }
+.selbar .btn { min-height: 36px; padding: 0 14px; }

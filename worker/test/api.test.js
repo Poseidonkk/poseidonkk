@@ -250,6 +250,50 @@ test('integração Steam: busca, detalhes e sincronização (Steam simulada)', a
   }
 });
 
+test('jogo da lista de desejos: sai de "desejos" e atualiza os dados da Steam sozinho; botão manual também', async () => {
+  const realFetch = globalThis.fetch;
+  let released = false;
+  globalThis.fetch = async (input, init = {}) => {
+    const u = String(input?.url ?? input);
+    if (u.includes('appdetails')) {
+      return Response.json({ 77: { success: true, data: {
+        name: 'Futuro Jogo', developers: ['Dev Z'], publishers: ['Pub Z'], short_description: 'Do site.',
+        header_image: 'https://cdn.example/h77.jpg', genres: [{ description: 'RPG' }],
+        release_date: { date: released ? '5 de out. de 2026' : 'Em breve' },
+        screenshots: released ? [{ path_full: 'https://shared.akamai.steamstatic.com/s1.jpg' }] : [],
+      } } });
+    }
+    if (init.method === 'HEAD') return new Response(null, { status: 404 });
+    return new Response('', { status: 404 });
+  };
+  try {
+    const wish = await (await call('/api/games', { method: 'POST', auth: true, body: { name: 'Futuro Jogo', steam_app_id: 77, status: 'wishlist' } })).json();
+    assert.equal(wish.release_date, null);
+    // ainda "Em breve": o botão manual não apaga nem inventa data
+    let r = await (await call(`/api/games/${wish.id}/refresh`, { method: 'POST', auth: true })).json();
+    assert.equal(r.game.release_date, null);
+    assert.equal(r.game.developer, 'Dev Z');
+    // lançado: ao mudar o status, os dados vêm sozinhos
+    released = true;
+    const moved = await (await call(`/api/games/${wish.id}`, { method: 'PUT', auth: true, body: { name: 'Futuro Jogo', steam_app_id: 77, status: 'backlog', comment: 'meu comentário', rating: 8 } })).json();
+    assert.equal(moved.release_date, '2026-10-05');
+    assert.ok(moved.steam_refreshed.includes('release_date'));
+    assert.deepEqual(moved.screenshots, ['https://shared.akamai.steamstatic.com/s1.jpg']);
+    assert.equal(moved.comment, 'meu comentário'); // nada seu é tocado
+    assert.equal(moved.rating, 8);
+    // atualizar de novo sem novidade não muda nada
+    r = await (await call(`/api/games/${wish.id}/refresh`, { method: 'POST', auth: true })).json();
+    assert.deepEqual(r.changed, []);
+    // sem login não pode
+    assert.equal((await call(`/api/games/${wish.id}/refresh`, { method: 'POST' })).status, 401);
+    // jogo sem App ID
+    const manual = await (await call('/api/games', { method: 'POST', auth: true, body: { name: 'Manual', status: 'backlog' } })).json();
+    assert.equal((await call(`/api/games/${manual.id}/refresh`, { method: 'POST', auth: true })).status, 400);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test('conversão de datas e limpeza de HTML da Steam', () => {
   assert.equal(parseSteamDate('14 de mar. de 2023'), '2023-03-14');
   assert.equal(parseSteamDate('Mar 14, 2023'), '2023-03-14');

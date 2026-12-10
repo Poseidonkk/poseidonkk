@@ -5,7 +5,7 @@ import { HttpError, json, error, readJson, publicCors, isSameOrigin, redirect } 
 import { getSession, requireAdmin, startLogin, finishLogin, logoutCookie, cookie as setCookie, parseCookies } from './lib/auth.js';
 import { steamStatus, linkProfile, linkById, openIdUrl, verifyOpenId } from './lib/steam-link.js';
 import { validateGame, listGames, getGame, createGame, updateGame, deleteGame } from './lib/games.js';
-import { searchGames, getApp, syncHours, syncRequirements } from './lib/steam.js';
+import { searchGames, getApp, syncHours, syncRequirements, refreshGame } from './lib/steam.js';
 import { exportBackup, importBackup } from './lib/backup.js';
 import { validateSettings, getSettings, saveSettings, recordHit, getVisits, isSiteOrigin, sharePage } from './lib/site.js';
 
@@ -171,6 +171,7 @@ async function route(request, env) {
     const id = Number(m[1]);
     const { errors, value } = validateGame(await readJson(request));
     if (errors.length) return json({ error: errors[0], errors }, 400);
+    const before = await getGame(env.DB, id);
     try {
       if (!(await updateGame(env.DB, id, value))) return error(404, 'Jogo não encontrado.');
     } catch (e) {
@@ -178,8 +179,18 @@ async function route(request, env) {
       if (/CHECK/i.test(String(e.message))) return error(409, 'O banco ainda não aceita este status. Rode a migração 002 (veja migrations/).');
       throw e;
     }
+    // Saiu da lista de desejos: o jogo pode ter sido lançado desde que foi adicionado, então busca os dados de novo na Steam.
+    if (before?.status === 'wishlist' && value.status !== 'wishlist' && value.steam_app_id) {
+      try {
+        const r = await refreshGame(env, id);
+        if (r.changed.length) return json({ ...r.game, steam_refreshed: r.changed });
+      } catch { /* a Steam falhou: o jogo já foi salvo; dá para atualizar depois pelo botão */ }
+    }
     return json(await getGame(env.DB, id));
   }
+  m = pathname.match(/^\/api\/games\/(\d+)\/refresh$/);
+  if (m && method === 'POST') return json(await refreshGame(env, Number(m[1])), 200, { 'cache-control': 'no-store' });
+  m = pathname.match(/^\/api\/games\/(\d+)$/);
   if (m && method === 'DELETE') {
     return (await deleteGame(env.DB, Number(m[1]))) ? json({ ok: true }) : error(404, 'Jogo não encontrado.');
   }

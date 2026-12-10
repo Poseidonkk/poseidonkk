@@ -419,7 +419,7 @@ function renderEditor(game) {
         state.selectedId = saved.id;
         renderList();
         renderEditor(state.games.find((x) => x.id === saved.id));
-        toast('Alterações salvas.');
+        toast(saved.steam_refreshed ? 'Alterações salvas. Dados da Steam atualizados (lançamento, imagens…).' : 'Alterações salvas.');
       } else {
         // Jogo novo salvo: o formulário volta em branco, pronto para a próxima adição.
         state.dirty = false;
@@ -521,8 +521,29 @@ function steamSearchBox(editing) {
   return h('section', { class: 'steam' },
     h('label', { for: 'steam-q' }, editing ? 'Atualizar dados pela Steam' : 'Buscar jogo na Steam'),
     input, status, results,
-    editing && h('p', { class: 'hint' }, 'Substitui nome, imagens, descrição e gêneros. Sua nota, comentário e marcas não mudam.'));
+    editing && h('p', { class: 'hint' }, 'Substitui nome, imagens, descrição e gêneros. Sua nota, comentário e marcas não mudam.'),
+    editing && state.selectedId && form?.steam_app_id?.value && refreshButton(state.selectedId));
 }
+
+// Atualização rápida: busca na Steam de novo (data de lançamento, equipe, imagens, requisitos) sem mexer na sua nota, status ou horas.
+function refreshButton(id) {
+  const note = h('span', { class: 'hint', role: 'status' });
+  const btn = h('button', { type: 'button', class: 'btn btn--quiet', onclick: async () => {
+    if (state.dirty) { note.textContent = 'Salve ou descarte as alterações antes de atualizar.'; return; }
+    btn.disabled = true; note.textContent = 'Buscando na Steam…';
+    try {
+      const r = await api(`/api/games/${id}/refresh`, { method: 'POST' });
+      await loadGames();
+      renderList();
+      renderEditor(state.games.find((g) => g.id === id) || null);
+      toast(r.changed.length ? `Atualizado: ${r.changed.map((c) => FIELD_NAMES[c] || c).join(', ')}.` : 'Já estava atualizado.');
+    } catch (err) {
+      note.textContent = err.message; btn.disabled = false;
+    }
+  } }, 'Atualizar agora, sem mexer na minha nota');
+  return h('div', { class: 'row row--req' }, btn, note);
+}
+const FIELD_NAMES = { release_date: 'lançamento', developer: 'desenvolvedora', publisher: 'publicadora', description: 'descrição', cover_image: 'capa', header_image: 'imagem', screenshots: 'capturas', requirements: 'requisitos', genres: 'gêneros' };
 
 async function importApp(appid, results, status) {
   const existing = state.games.find((g) => g.steam_app_id === appid);
@@ -715,6 +736,72 @@ function socialProblem(item) {
   try { const u = new URL(v); return u.protocol === 'https:' || u.protocol === 'http:' ? '' : 'O endereço precisa começar com https://'; } catch { return 'O endereço precisa começar com https://'; }
 }
 
+// Ordenação por arrastar (mouse, toque e caneta) sem biblioteca. `items()` devolve os elementos na ordem atual;
+// ao soltar sobre outro item chama onMove(de, para). O item arrastado segue o dedo e o destino fica marcado.
+function sortable(root, { items, canStart, onMove }) {
+  root.addEventListener('pointerdown', (e) => {
+    if ((e.pointerType === 'mouse' && e.button !== 0) || !e.isPrimary) return;
+    const list = items();
+    const el = list.find((n) => n.contains(e.target));
+    if (!el || !canStart(e, el)) return;
+    const from = list.indexOf(el);
+    const sx = e.clientX + scrollX, sy = e.clientY + scrollY;
+    let active = false, to = from, raf = 0, last = e;
+    const mark = () => list.forEach((n, i) => { n.classList.toggle('is-before', active && i === to && to < from); n.classList.toggle('is-after', active && i === to && to > from); });
+    const frame = () => {
+      raf = 0;
+      if (!active) return;
+      el.style.transform = `translate(${last.clientX + scrollX - sx}px, ${last.clientY + scrollY - sy}px)`;
+      // Destino = o item (que não é o arrastado) com o centro mais perto do ponteiro.
+      let best = from, dist = Infinity;
+      list.forEach((n, i) => {
+        if (n === el) return;
+        const r = n.getBoundingClientRect();
+        const d = Math.hypot(last.clientX - (r.left + r.width / 2), (last.clientY - (r.top + r.height / 2)) * (r.width > r.height * 3 ? 1 : 0.35));
+        if (d < dist) { dist = d; best = i; }
+      });
+      if (best !== to) { to = best; mark(); }
+      if (last.clientY < 70) scrollBy(0, -14); else if (last.clientY > innerHeight - 70) scrollBy(0, 14);
+      raf = requestAnimationFrame(frame);
+    };
+    const move = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      last = ev;
+      if (!active) {
+        if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6) return;
+        active = true;
+        el.classList.add('is-dragging');
+        document.body.classList.add('is-sorting');
+        getSelection()?.removeAllRanges();
+      }
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
+    const end = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      cancelAnimationFrame(raf);
+      const moved = active && ev.type === 'pointerup' && to !== from;
+      if (active) {
+        // O clique que sai de um arrasto não deve selecionar nem abrir nada.
+        const stopClick = (c) => { c.stopPropagation(); c.preventDefault(); };
+        addEventListener('click', stopClick, { capture: true, once: true });
+        setTimeout(() => removeEventListener('click', stopClick, { capture: true }), 0);
+      }
+      el.style.transform = '';
+      el.classList.remove('is-dragging');
+      list.forEach((n) => n.classList.remove('is-before', 'is-after'));
+      document.body.classList.remove('is-sorting');
+      active = false;
+      if (moved) onMove(from, to);
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+  });
+}
+
 async function renderSocialsTab(body) {
   await loadSettings();
   // A ordem da lista é a ordem dos ícones no site.
@@ -732,18 +819,54 @@ async function renderSocialsTab(body) {
     toast('Redes sociais salvas. Aparecem no site em até 1 minuto.');
   });
 
-  // Prévia: como a faixa de ícones aparece para o visitante.
-  const drawPreview = () => {
-    const ok = draft.filter((d) => d.url.trim() && !socialProblem(d));
-    preview.replaceChildren(...(ok.length
-      ? ok.map((d) => h('span', { class: 'sprev__i', title: d.label || NETWORK_LABELS[d.network] }, glyphSvg(d.network, 20)))
-      : [h('span', { class: 'hint' }, 'Os ícones aparecem aqui conforme você preenche os links.')]));
+  // Prévia: os ícones na ordem do site. Clique seleciona (e mostra o link abaixo); arraste ou use ◀ ▶ para mudar a ordem.
+  let sel = null; // item selecionado (objeto do rascunho)
+  const selBar = h('div', { class: 'selbar', hidden: true });
+  const paint = () => {
+    preview.querySelectorAll('.sprev__i').forEach((c, i) => { const on = draft[i] === sel; c.classList.toggle('is-sel', on); c.setAttribute('aria-pressed', String(on)); });
+    list.querySelectorAll('.link').forEach((c, i) => c.classList.toggle('is-sel', draft[i] === sel));
+    const at = draft.indexOf(sel);
+    selBar.hidden = at < 0;
+    if (at < 0) return;
+    const nm = NETWORK_LABELS[sel.network] || sel.network;
+    selBar.replaceChildren(
+      h('span', { class: 'selbar__t' }, h('b', null, sel.label || nm), ` · posição ${at + 1} de ${draft.length}`, !sel.url.trim() && ' · sem link (não aparece no site)'),
+      h('button', { type: 'button', class: 'btn btn--quiet', 'aria-label': 'Mover para a esquerda', disabled: at === 0, onclick: () => move(at, at - 1, 'sel') }, '◀'),
+      h('button', { type: 'button', class: 'btn btn--quiet', 'aria-label': 'Mover para a direita', disabled: at === draft.length - 1, onclick: () => move(at, at + 1, 'sel') }, '▶'),
+      h('button', { type: 'button', class: 'btn btn--quiet', onclick: () => { const row = list.querySelectorAll('.link')[at]; row?.scrollIntoView({ block: 'center', behavior: 'smooth' }); row?.querySelector('input')?.focus({ preventScroll: true }); } }, 'Editar link'));
   };
+  const select = (item, reveal) => {
+    sel = item;
+    paint();
+    if (reveal) list.querySelectorAll('.link')[draft.indexOf(item)]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  const drawPreview = () => {
+    preview.replaceChildren(...(draft.length
+      ? draft.map((d, i) => {
+          const name = d.label || NETWORK_LABELS[d.network];
+          const live = d.url.trim() && !socialProblem(d);
+          return h('button', { type: 'button', class: `sprev__i${live ? '' : ' is-off'}`, 'data-i': String(i), 'aria-pressed': 'false',
+            title: live ? `${name}: arraste ou use Alt + setas para mudar a ordem` : `${name}: sem link válido, não aparece no site`,
+            'aria-label': `${name}, posição ${i + 1} de ${draft.length}${live ? '' : ', sem link válido'}`,
+            onclick: () => select(d, true),
+            onkeydown: (e) => {
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+              e.preventDefault();
+              const to = i + (e.key === 'ArrowRight' ? 1 : -1);
+              if (e.altKey) move(i, to, 'chip');
+              else preview.querySelectorAll('.sprev__i')[to]?.focus();
+            } }, glyphSvg(d.network, 20));
+        })
+      : [h('span', { class: 'hint' }, 'Os ícones aparecem aqui conforme você adiciona redes.')]));
+    paint();
+  };
+  sortable(preview, { items: () => [...preview.querySelectorAll('.sprev__i')], canStart: () => true, onMove: (from, to) => move(from, to, 'chip') });
 
   const draw = () => {
     drawPreview();
     if (!draft.length) {
       list.replaceChildren(h('p', { class: 'empty' }, 'Nenhum link ainda. Toque numa rede acima para adicionar. Os ícones só aparecem no site depois que houver um link aqui.'));
+      paint();
       return;
     }
     list.replaceChildren(
@@ -754,31 +877,35 @@ async function renderSocialsTab(body) {
         const url = h('input', { class: 'input', type: mail ? 'text' : 'url', inputmode: mail ? 'email' : 'url', placeholder: mail ? 'contato@exemplo.com' : 'https://…', 'aria-label': `Endereço (${name})`, value: mail ? String(item.url || '').replace(/^mailto:/i, '') : item.url,
           oninput: (e) => { item.url = e.target.value; url.removeAttribute('aria-invalid'); problem.hidden = true; drawPreview(); },
           onblur: () => { const msg = socialProblem(item); problem.textContent = msg; problem.hidden = !msg; if (msg) url.setAttribute('aria-invalid', 'true'); } });
-        return h('div', { class: 'link scard', draggable: 'false', 'data-i': String(i) },
+        return h('div', { class: 'link scard', 'data-i': String(i) },
           h('div', { class: 'link__move' },
             h('button', { type: 'button', class: 'move', 'aria-label': `Subir ${name}`, title: 'Subir', disabled: i === 0, onclick: () => move(i, i - 1) }, '↑'),
-            h('span', { class: 'link__pos', title: 'Arraste para reordenar', onpointerdown: (e) => { e.currentTarget.closest('.link').draggable = true; } }, String(i + 1)),
+            h('span', { class: 'link__pos', title: 'Arraste o cartão para reordenar' }, String(i + 1)),
             h('button', { type: 'button', class: 'move', 'aria-label': `Descer ${name}`, title: 'Descer', disabled: i === draft.length - 1, onclick: () => move(i, i + 1) }, '↓')),
-          h('span', { class: 'link__net' }, h('span', { class: 'link__ico' }, glyphSvg(item.network, 20)), name),
+          h('span', { class: 'link__net', onclick: () => select(item, false) }, h('span', { class: 'link__ico' }, glyphSvg(item.network, 20)), name),
           h('div', { class: 'scard__f' }, url, problem),
           h('input', { class: 'input', type: 'text', maxlength: 40, placeholder: 'Nome (opcional), ex.: Canal de cortes', 'aria-label': 'Nome do link', value: item.label || '', oninput: (e) => { item.label = e.target.value; } }),
           h('button', { type: 'button', class: 'btn btn--quiet btn--ghost-danger', 'aria-label': `Remover ${name}`, onclick: () => { draft.splice(i, 1); draw(); bar.mark(); } }, 'Remover'));
       }),
     );
+    paint();
   };
-  const move = (from, to) => {
+  // `focus`: devolve o foco ao controle usado ('chip' = ícone da prévia, 'sel' = barra da seleção, 'btn' = setas do cartão).
+  const move = (from, to, focus = 'btn') => {
     if (to < 0 || to >= draft.length || from === to) return;
     draft.splice(to, 0, draft.splice(from, 1)[0]);
     draw();
     bar.mark();
-    list.querySelectorAll('.link')[to]?.querySelector(from < to ? '.move:last-child' : '.move:first-child')?.focus();
+    if (focus === 'chip') preview.querySelectorAll('.sprev__i')[to]?.focus();
+    else if (focus === 'sel') selBar.querySelector('button:nth-of-type(' + (to > from ? 2 : 1) + ')')?.focus();
+    else list.querySelectorAll('.link')[to]?.querySelector(from < to ? '.move:last-child' : '.move:first-child')?.focus();
   };
-  // Arrastar e soltar (mouse): pega pelo número à esquerda.
-  let dragFrom = -1;
-  list.addEventListener('dragstart', (e) => { dragFrom = Number(e.target.closest('.link')?.dataset.i ?? -1); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragFrom)); });
-  list.addEventListener('dragover', (e) => { if (dragFrom >= 0) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; list.querySelectorAll('.link').forEach((l) => l.classList.toggle('is-over', l === e.target.closest('.link'))); } });
-  list.addEventListener('drop', (e) => { e.preventDefault(); const to = Number(e.target.closest('.link')?.dataset.i ?? -1); const from = dragFrom; dragFrom = -1; if (to >= 0 && from >= 0) move(from, to); });
-  list.addEventListener('dragend', () => { dragFrom = -1; list.querySelectorAll('.link').forEach((l) => { l.draggable = false; l.classList.remove('is-over'); }); });
+  // Cartões: com o mouse arrasta de qualquer área livre; no toque, só pelo número e pelo nome (o resto continua rolando a página).
+  sortable(list, {
+    items: () => [...list.querySelectorAll('.link')],
+    canStart: (e) => (e.pointerType === 'mouse' ? !e.target.closest('input, button, select, textarea, a, label') : !!e.target.closest('.link__move, .link__net')),
+    onMove: (from, to) => move(from, to, 'none'),
+  });
 
   // Adicionar: um botão por rede, com o ícone. Entra logo depois do último link da mesma rede (ou no fim, se for rede nova).
   const add = (network) => {
@@ -797,9 +924,9 @@ async function renderSocialsTab(body) {
 
   body.replaceChildren(
     h('section', { class: 'panel' },
-      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Redes sociais'), h('span', { class: 'sub' }, 'Você pode ter vários links da mesma rede, como dois canais do YouTube. A ordem desta lista é a ordem dos ícones no site; use as setas ou arraste pelo número.'))),
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Redes sociais'), h('span', { class: 'sub' }, 'Você pode ter vários links da mesma rede, como dois canais do YouTube. A ordem desta lista é a ordem dos ícones no site; arraste os ícones da prévia ou os cartões, ou use as setas.'))),
       nets,
-      h('div', { class: 'f' }, h('span', { class: 'legend' }, h('span', null, 'Como aparece no site')), preview),
+      h('div', { class: 'f' }, h('span', { class: 'legend' }, h('span', null, 'Como aparece no site')), preview, selBar, h('p', { class: 'hint' }, 'Toque num ícone para selecionar. Arraste para mudar a ordem, ou use ◀ ▶ (no teclado: Alt + setas). A lista abaixo acompanha. Ícones apagados ainda não têm link e não aparecem no site.')),
       list),
     bar,
   );
@@ -1104,7 +1231,35 @@ async function renderSteamTab(body) {
     }
   } }, 'Buscar requisitos e capturas dos jogos');
 
+  // Atualização em lote: jogos de desejo costumam ser cadastrados antes do lançamento, sem data e sem requisitos.
+  const scope = h('select', { class: 'input', 'aria-label': 'Quais jogos atualizar' },
+    h('option', { value: 'pending' }, 'Sem data de lançamento ou da lista de desejos'),
+    h('option', { value: 'wishlist' }, 'Só a lista de desejos'),
+    h('option', { value: 'all' }, 'Todos com Steam App ID'));
+  const refMsg = h('p', { class: 'hint', role: 'status', 'aria-live': 'polite' });
+  let stop = false;
+  const refBtn = h('button', { type: 'button', class: 'btn', onclick: async () => {
+    const pick = { pending: (g) => g.status === 'wishlist' || !g.release_date, wishlist: (g) => g.status === 'wishlist', all: () => true }[scope.value];
+    const list = state.games.filter((g) => g.steam_app_id && pick(g));
+    if (!list.length) { refMsg.textContent = 'Nenhum jogo nesse grupo.'; return; }
+    if (refBtn.dataset.running) { stop = true; refBtn.textContent = 'Parando…'; return; }
+    refBtn.dataset.running = '1'; stop = false; refBtn.textContent = 'Parar';
+    let done = 0, changed = 0, failed = 0;
+    for (const g of list) {
+      if (stop) break;
+      refMsg.textContent = `Atualizando ${done + 1} de ${list.length}: ${g.name}…`;
+      try { const r = await api(`/api/games/${g.id}/refresh`, { method: 'POST' }); if (r.changed.length) changed++; } catch { failed++; }
+      done++;
+    }
+    delete refBtn.dataset.running; refBtn.textContent = 'Atualizar dados agora';
+    refMsg.textContent = `${stop ? 'Parou' : 'Pronto'}: ${done} verificados, ${changed} com dados novos${failed ? `, ${failed} não responderam (tente de novo)` : ''}.`;
+    await loadGames().catch(() => {});
+  } }, 'Atualizar dados agora');
+
   body.replaceChildren(
+    h('section', { class: 'panel' },
+      h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Atualizar dados dos jogos'), h('span', { class: 'sub' }, 'Busca na Steam lançamento, equipe, imagens e requisitos. Não mexe em nota, comentário, status nem horas. Ao tirar um jogo da lista de desejos, isso já acontece sozinho.'))),
+      h('div', { class: 'row row--req' }, scope, refBtn), refMsg),
     h('section', { class: 'panel' },
       h('div', { class: 'panel__head' }, h('div', null, h('h2', null, 'Conta Steam'), h('span', { class: 'sub' }, 'Usada para sincronizar as horas jogadas.'))),
       linked,

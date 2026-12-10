@@ -275,3 +275,29 @@ export async function deleteGame(db, id) {
   ]);
   return res[0].meta.changes > 0;
 }
+
+// Atualiza só o que vem da Steam (lançamento, equipe, imagens, gêneros, requisitos, capturas),
+// sem tocar em nota, comentário, status, horas ou marcas. Devolve os campos que mudaram.
+const isSteamImg = (u) => !u || /steamstatic\.com|steampowered\.com/.test(u);
+export async function applySteamData(db, game, app) {
+  await ensureGameColumns(db);
+  const next = {};
+  const set = (k, v) => { if (v != null && v !== '' && v !== game[k]) next[k] = v; };
+  set('release_date', app.release_date); // jogo ainda sem data na Steam ("Em breve") mantém o que já tinha
+  set('developer', app.developer);
+  set('publisher', app.publisher);
+  if (!game.description) set('description', app.description);
+  if (isSteamImg(game.cover_image)) set('cover_image', app.cover_image);
+  if (isSteamImg(game.header_image)) set('header_image', app.header_image);
+  const shots = cleanShotUrls(app.screenshots);
+  if (shots.length && JSON.stringify(shots) !== JSON.stringify(game.screenshots)) next.screenshots = JSON.stringify(shots);
+  const reqs = app.requirements;
+  if (reqs && (reqs.min?.length || reqs.rec?.length) && JSON.stringify(reqs) !== JSON.stringify(game.requirements)) next.requirements = JSON.stringify(reqs);
+  const genresChanged = app.genres?.length && JSON.stringify(app.genres.slice(0, 12)) !== JSON.stringify(game.genres);
+  const cols = Object.keys(next);
+  const stmts = [];
+  if (cols.length) stmts.push(db.prepare(`UPDATE games SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`).bind(...cols.map((c) => next[c]), game.id));
+  if (genresChanged) stmts.push(...genreStatements(db, game.id, app.genres.slice(0, 12)));
+  if (stmts.length) await db.batch(stmts);
+  return [...cols, ...(genresChanged ? ['genres'] : [])];
+}
