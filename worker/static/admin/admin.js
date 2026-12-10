@@ -9,6 +9,7 @@ function h(tag, attrs, ...children) {
     if (v == null || v === false) continue;
     if (k === 'class') el.className = v;
     else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'style' && typeof v === 'string') el.style.cssText = v; // setAttribute('style') é bloqueado pela CSP (style-src 'self')
     else if (k === 'value' || k === 'checked') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
