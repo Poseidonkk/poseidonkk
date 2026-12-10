@@ -10,10 +10,12 @@
 @media (max-width: 420px) { .about__tabs { width: 100%; } .about__tabs a { flex: 1; justify-content: center; padding: 0 10px; font-size: 0.875rem; } }
 
 [data-tabpanel] { scroll-margin-top: 96px; outline: none; }
-[data-tabpanel]:not([hidden]) { animation: about-in 240ms var(--ease-out); }
+html[data-tab] [data-tabpanel] { display: none; }
+html[data-tab='sobre'] #sobre, html[data-tab='privacidade'] #privacidade { display: block; }
+html[data-tab='sobre'] #sobre, html[data-tab='privacidade'] #privacidade { animation: about-in 240ms var(--ease-out); }
 @keyframes about-in { from { opacity: 0; transform: translateY(6px); } }
-@media (prefers-reduced-motion: reduce) { [data-tabpanel]:not([hidden]) { animation: none; } }
-:root[data-motion='reduce'] [data-tabpanel]:not([hidden]) { animation: none; }
+@media (prefers-reduced-motion: reduce) { [data-tabpanel] { animation: none !important; } }
+:root[data-motion='reduce'] [data-tabpanel] { animation: none !important; }
 
 .about__title { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.375rem, 2.6vw, 1.75rem); letter-spacing: -0.02em; margin-bottom: 14px; }
 .about__lead { display: grid; gap: 14px; font-size: 1.0625rem; line-height: 1.7; color: var(--text-2); }

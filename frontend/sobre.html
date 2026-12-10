@@ -33,6 +33,10 @@
       } catch (e) {}
     })();
   </script>
+  <script>
+    // Aba inicial pelo endereço (#privacidade), antes da primeira pintura: a página já nasce com o layout certo e o navegador não pula para o meio dela.
+    document.documentElement.dataset.tab = location.hash === '#privacidade' ? 'privacidade' : 'sobre';
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
