@@ -20,7 +20,7 @@ import { initMobileNav } from './menu.js';
 import { initMotionToggle } from './a11y.js';
 import { trackVisit } from './track.js';
 import { renderWishlist, syncWishlistLayout } from './wishlist.js';
-import { h, setOptimizeImages } from './util.js';
+import { h, setOptimizeImages, lastUpdated } from './util.js';
 
 // Imagens dos cards não são arrastáveis (clicar e arrastar não "pega" a capa); clique, hover e links seguem normais.
 document.addEventListener('dragstart', (e) => { if (e.target instanceof HTMLImageElement && e.target.closest('.card, .wcard, .shelf__card')) e.preventDefault(); });
@@ -124,6 +124,14 @@ async function start() {
   injectItemList(library);
   initMotionToggle();
   trackVisit();
+  const updated = source === 'error' ? null : lastUpdated(games);
+  const stamp = document.getElementById('updatedAt');
+  if (updated && stamp) {
+    const t = stamp.querySelector('time');
+    t.dateTime = updated.toISOString();
+    t.textContent = updated.toLocaleDateString('pt-BR');
+    stamp.hidden = false;
+  }
   Object.assign(state, filtersFromUrl(library));
   document.getElementById('skeleton')?.remove();
 

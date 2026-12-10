@@ -312,7 +312,7 @@ function buildContent(g) {
           featureOn('tags') && (g.tags || []).map((t) => h('button', { type: 'button', class: 'pill pill--tag', title: `Ver jogos com a etiqueta "${t}"`, onclick: () => { requestClose(); window.dispatchEvent(new CustomEvent('pk-filter', { detail: { tag: t } })); } }, `# ${t}`))),
         g.comment && h('div', { class: 'modal__comment' }, h('h3', null, 'Meu comentário'), h('p', null, g.comment)),
         reviewBlock(g),
-        g.description && h('p', { class: 'modal__desc' }, g.description),
+        g.description && h('div', { class: 'modal__about' }, h('h3', null, 'Sinopse da Steam'), h('p', { class: 'modal__desc' }, g.description)),
         shotsBlock(g),
         requirementsBlock(g),
         tiles.length > 0 && h('div', { class: 'modal__stats' }, tiles.map(([label, value]) => h('div', { class: 'tile' }, h('span', null, label), h('b', null, value)))),

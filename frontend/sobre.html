@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark" data-page="sobre">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sobre e privacidade · Poseidonkk</title>
+  <meta name="pk-nav-label" content="Sobre">
+  <meta name="description" content="Sobre a biblioteca de jogos do Poseidonkk: como funciona, contato, política de privacidade e termos de uso.">
+  <meta name="theme-color" content="#070B14" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F3F6FC" media="(prefers-color-scheme: light)">
+  <link rel="icon" type="image/png" href="./favicon.png">
+  <script>
+    // Preferência de movimento reduzido (botão do rodapé): vale antes da primeira pintura.
+    try { if (localStorage.getItem('pk-motion') === 'reduce') document.documentElement.dataset.motion = 'reduce'; } catch (e) {}
+  </script>
+  <script>
+    // Aplica o tema salvo antes da primeira pintura, para não piscar.
+    (function () {
+      try {
+        var t = localStorage.getItem('pk-theme');
+        if (t === 'light' || t === 'amoled' || t === 'dark') document.documentElement.dataset.theme = t;
+        else if (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) document.documentElement.dataset.theme = 'light'; // primeira visita: segue o sistema
+      } catch (e) {}
+    })();
+  </script>
+  <script>
+    // Cor de destaque escolhida: aplicada antes da primeira pintura (o módulo accent.js assume depois).
+    (function () {
+      try {
+        var v = JSON.parse(localStorage.getItem('pk-accent-vars') || 'null');
+        var t = document.documentElement.dataset.theme || 'dark';
+        if (v && v[t]) for (var k in v[t]) document.documentElement.style.setProperty(k, v[t][k]);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/styles/main.css">
+  <script src="config.js"></script>
+  <script type="module" src="/src/page.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+  <header class="topbar" id="topbar"></header>
+
+  <main>
+    <div class="wrap about" data-tabs>
+      <header class="about__head">
+        <p class="sec-eyebrow">Poseidonkk</p>
+        <h1 class="sec-head" style="font-family: var(--font-display)">Sobre e privacidade</h1>
+        <nav class="seg about__tabs" aria-label="Seções desta página">
+          <a href="#sobre" data-tab="sobre">Sobre</a>
+          <a href="#privacidade" data-tab="privacidade">Privacidade e termos</a>
+        </nav>
+      </header>
+
+      <section id="sobre" data-tabpanel data-nav-label="Sobre" aria-labelledby="sobreTitle" tabindex="-1">
+        <h2 class="about__title" id="sobreTitle">Bem-vindo(a) à minha biblioteca</h2>
+        <div class="about__lead">
+          <p>Este é o lugar onde registro os jogos que passam por aqui: dou nota, escrevo minha opinião e reviews, e mostro o que estou jogando agora, o que já terminei e o que larguei pelo caminho.</p>
+          <p>Também deixo a minha lista de desejos aberta, com os jogos que pretendo jogar no futuro. Se algum deles chamar a sua atenção e você quiser ajudar a fazê-lo chegar mais cedo, presentear pela Steam é uma ótima forma, e eu agradeço desde já. Mas fique à vontade: só de passar por aqui e ler minhas opiniões você já me deixa feliz.</p>
+        </div>
+        <div class="about__actions">
+          <a class="btn btn--primary" href="./">Ver a biblioteca</a>
+          <a class="btn" href="#" data-wishlist-link hidden target="_blank" rel="noopener noreferrer">Minha lista de desejos na Steam</a>
+          <a class="btn" href="mailto:contato.poseidonkk@gmail.com">Falar comigo</a>
+        </div>
+
+        <h3 class="about__sub">Como a biblioteca funciona</h3>
+        <dl class="about__grid">
+          <div class="about__card"><dt>Notas</dt><dd>Vão de 0 a 10 e são só a minha opinião pessoal. Jogos da lista de desejos ainda não têm nota, porque eu não joguei.</dd></div>
+          <div class="about__card"><dt>Situação</dt><dd>Cada jogo está como Finalizado, Em andamento, Ocasional, Abandonado, Na fila ou Lista de desejos. Dá para filtrar por qualquer uma delas.</dd></div>
+          <div class="about__card"><dt>O que é meu</dt><dd>Notas, comentários, reviews, etiquetas e datas. Na janela de cada jogo, a parte marcada como "Sinopse da Steam" não é minha: é o texto oficial da loja.</dd></div>
+          <div class="about__card"><dt>O que vem da Steam</dt><dd>Capas, descrição, gêneros, data de lançamento, requisitos e capturas de tela. Quando eu tiro um jogo da lista de desejos, esses dados são buscados de novo, caso ele já tenha sido lançado.</dd></div>
+          <div class="about__card"><dt>Horas jogadas</dt><dd>Quando um jogo está marcado como automático, as horas vêm da minha conta da Steam. Nos demais, eu anoto à mão.</dd></div>
+          <div class="about__card"><dt>Atualização</dt><dd>Atualizo a biblioteca sempre que jogo algo novo. A data da última atualização aparece no rodapé da página inicial.</dd></div>
+        </dl>
+
+        <h3 class="about__sub">Contato</h3>
+        <p>Sugestões de jogos, correções ou qualquer outra coisa: <a href="mailto:contato.poseidonkk@gmail.com">contato.poseidonkk@gmail.com</a>.</p>
+      </section>
+
+      <section id="privacidade" data-tabpanel data-nav-label="Privacidade" aria-labelledby="privTitle" tabindex="-1">
+        <h2 class="about__title" id="privTitle">Privacidade e termos de uso</h2>
+        <p class="about__meta">Última revisão: 10 de dezembro de 2026.</p>
+
+        <aside class="about__tldr" aria-label="Resumo">
+          <b>Em resumo:</b> não uso cookies, não peço cadastro e não guardo seu endereço IP nem dados que identifiquem você. O site só conta, de forma anônima, quantas visitas recebe por dia.
+        </aside>
+
+        <h3 class="about__sub">Política de privacidade</h3>
+        <div class="about__prose">
+          <h4>Quem cuida deste site</h4>
+          <p>Este é um projeto pessoal, mantido por Poseidonkk. Para qualquer assunto sobre privacidade, escreva para <a href="mailto:contato.poseidonkk@gmail.com">contato.poseidonkk@gmail.com</a>.</p>
+
+          <h4>O que é coletado</h4>
+          <p>Visitantes não têm cadastro, login, comentários nem formulários, então não recebo nome, e-mail ou qualquer outro dado seu pelo site.</p>
+          <p>O único registro é um contador de visitas. Uma vez por sessão do navegador, o site envia um aviso anônimo ao meu servidor (Cloudflare Workers), que soma uma visita ao total do dia e, se for a primeira visita daquele dia naquele navegador, soma também um "visitante do dia". Só ficam guardados esses números por dia. Nenhum IP, identificador, cookie ou informação do aparelho é gravado, e o contador não conta quem ativou "Não rastrear" no navegador.</p>
+          <p>Quem preferir não ser contado de jeito nenhum pode usar <code>?naocontar</code> no fim do endereço do site uma vez; o navegador lembra disso até os dados do site serem apagados.</p>
+
+          <h4>O que fica no seu navegador</h4>
+          <p>O site guarda no seu aparelho, e só nele, suas escolhas de aparência e uso: tema, cor de destaque, animações reduzidas, layout, dicas já vistas e a marca de que a visita de hoje já foi contada. Isso não são cookies, nada disso é enviado a ninguém e você pode apagar quando quiser limpando os dados do site no navegador.</p>
+
+          <h4>Serviços de terceiros</h4>
+          <p>Como em qualquer site, ao carregar a página o seu navegador se conecta a outros serviços, que recebem seu endereço IP e dados técnicos do navegador e seguem as próprias políticas de privacidade:</p>
+          <ul>
+            <li><b>GitHub Pages</b>: hospedagem do site.</li>
+            <li><b>Cloudflare</b>: servidor da biblioteca e do contador de visitas.</li>
+            <li><b>Google Fonts</b>: fontes de texto (Inter e Sora).</li>
+            <li><b>Steam (Valve)</b>: capas, imagens e capturas de tela dos jogos.</li>
+            <li><b>images.weserv.nl</b>: redimensiona as imagens da Steam para carregarem mais rápido. Se falhar, a imagem original da Steam é usada.</li>
+          </ul>
+          <p>Os links para redes sociais, Steam e outros sites levam a páginas que não controlo.</p>
+
+          <h4>Seus direitos</h4>
+          <p>Como não guardo dados pessoais seus, não há o que consultar, corrigir ou apagar aqui. Mesmo assim, se tiver dúvidas ou quiser exercer qualquer direito previsto na Lei Geral de Proteção de Dados (Lei nº 13.709/2018), é só me escrever. Se você me mandar um e-mail, uso o endereço e a mensagem apenas para responder e apago quando você pedir.</p>
+
+          <h4>Mudanças</h4>
+          <p>Se algo mudar, atualizo esta página e a data de revisão acima.</p>
+        </div>
+
+        <h3 class="about__sub">Termos de uso</h3>
+        <div class="about__prose">
+          <h4>Conteúdo pessoal</h4>
+          <p>Notas, comentários e reviews são minhas opiniões pessoais. Não são verdades absolutas nem recomendação de compra.</p>
+
+          <h4>Marcas e imagens de terceiros</h4>
+          <p>Nomes de jogos, capas, imagens, logotipos e marcas pertencem aos seus donos e aparecem aqui apenas para identificar os jogos. Este é um site pessoal, sem fins comerciais e sem ligação oficial com a Valve, a Steam ou qualquer estúdio ou publicadora. Steam e o logotipo da Steam são marcas da Valve Corporation.</p>
+
+          <h4>Precisão das informações</h4>
+          <p>Datas, requisitos, descrições e horas vêm da Steam ou são anotadas por mim e podem estar desatualizadas ou conter erros. Antes de comprar qualquer coisa, confira na loja oficial. Este site não vende produtos.</p>
+
+          <h4>Lista de desejos e presentes</h4>
+          <p>Presentear é totalmente opcional e acontece pela Steam, sob as regras dela. Este site não processa pagamentos nem recebe dinheiro.</p>
+
+          <h4>Uso do conteúdo e remoção</h4>
+          <p>Os textos, notas e reviews são meus: se quiser reproduzir algo, peça antes. Se você é titular de direitos sobre algum conteúdo aqui e quer que ele seja retirado, escreva para o e-mail acima que eu analiso rapidamente.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer__in">
+        <nav class="footer__nav" aria-label="Rodapé">
+          <a href="./">Biblioteca</a>
+          <a href="#sobre" data-tab-link="sobre">Sobre</a>
+          <a href="#privacidade" data-tab-link="privacidade">Privacidade</a>
+          <a href="#top">Voltar ao topo</a>
+          <button type="button" class="btn btn--primary footer__btn" id="motionBtn" aria-pressed="false" title="Desliga animações, rolagem suave e o carrossel automático">Reduzir animações</button>
+        </nav>
+        <span>Poseidonkk · biblioteca pessoal · dados dos jogos via Steam</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

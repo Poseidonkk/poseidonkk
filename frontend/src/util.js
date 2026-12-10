@@ -123,3 +123,14 @@ export const excerpt = (text, max = 180) => {
   const t = String(text || '').replace(/\s+/g, ' ').trim();
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 };
+
+// Data da última alteração na biblioteca: o maior updated_at (ou created_at) entre os jogos. As datas do banco vêm em UTC.
+export function lastUpdated(games = []) {
+  let best = '';
+  for (const g of games) {
+    const v = String(g?.updated_at || g?.created_at || '');
+    if (v > best) best = v;
+  }
+  const d = new Date(best.includes('T') ? best : `${best.replace(' ', 'T')}Z`);
+  return best && !Number.isNaN(d.getTime()) ? d : null;
+}

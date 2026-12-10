@@ -10,6 +10,7 @@ import { initMobileNav } from './menu.js';
 import { initTopbar } from './topbar.js';
 import { initScrollEffects } from './scroll.js';
 import { initMotionToggle } from './a11y.js';
+import { initTabs } from './tabs.js';
 
 async function start() {
   mountHeader();
@@ -27,5 +28,10 @@ async function start() {
   initTopbar();
   initScrollEffects();
   initMotionToggle();
+  initTabs();
+  // Botão "lista de desejos na Steam" (páginas que tiverem [data-wishlist-link]): só aparece se o painel tiver o link e o recurso estiver ligado.
+  document.querySelectorAll('[data-wishlist-link]').forEach((a) => {
+    if (settings.wishlistUrl && featureOn('wishlist')) { a.href = settings.wishlistUrl; a.hidden = false; }
+  });
 }
 start();
