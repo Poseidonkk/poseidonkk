@@ -136,12 +136,16 @@ export function initAccent(enabled) {
     title: reduced ? 'Volta a ligar as animações, a rolagem suave e o carrossel automático' : 'Desliga animações, rolagem suave e o carrossel automático',
     onclick: toggleMotion,
   }, h('span', { class: 'accent__reduceTxt' }, 'Reduzir animações'), h('span', { class: 'mini-switch', 'aria-hidden': 'true' }));
+  window.addEventListener('pk-motion', () => {
+    const on = motionReduced();
+    reduce.setAttribute('aria-pressed', String(on));
+    reduce.title = on ? 'Volta a ligar as animações, a rolagem suave e o carrossel automático' : 'Desliga animações, rolagem suave e o carrossel automático';
+  });
   pop.replaceChildren(
     h('p', { class: 'accent__title' }, 'Cor de destaque'),
     h('div', { class: 'accent__grid', role: 'radiogroup', 'aria-label': 'Cor de destaque' }, swatches),
     label,
-    level || null,
-    reduce,
+    ...[level, reduce].filter(Boolean), // replaceChildren(null) escreveria o texto "null" (era o que aparecia fora da página inicial)
   );
 
   function paint() {

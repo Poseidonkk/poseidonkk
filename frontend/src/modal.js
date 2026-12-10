@@ -3,7 +3,6 @@
 // "voltar" do navegador fecha o modal.
 
 import { state, featureOn } from './store.js';
-import { API_URL } from './api.js';
 import {
   h, icon, img, resized, artEl, heroSrc, fmtRating, fmtHours, fmtDate, STATUS_LABEL, prefersReducedMotion,
 } from './util.js';
@@ -30,9 +29,9 @@ const siblings = () => {
   return i < 0 ? { list: [], i: -1 } : { list, i };
 };
 
-// Copia o link do jogo. Com a API configurada, o link é o de compartilhamento (mostra capa e nota no Discord/WhatsApp).
+// Link do jogo: o endereço do próprio site com #/jogo/ID, que abre direto a janela do jogo.
 function shareUrl(id) {
-  return API_URL ? `${API_URL}/api/share/${id}` : `${location.origin}${location.pathname}#/jogo/${id}`;
+  return `${location.origin}${location.pathname.replace(/index\.html$/, '')}#/jogo/${id}`;
 }
 async function copyText(text) {
   try {
