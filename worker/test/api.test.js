@@ -294,6 +294,20 @@ test('jogo da lista de desejos: sai de "desejos" e atualiza os dados da Steam so
   }
 });
 
+test('feed RSS: só jogos com comentário, fora da lista de desejos, texto escapado', async () => {
+  await call('/api/games', { method: 'POST', auth: true, body: { name: 'Com <opinião>', status: 'completed', rating: 8.5, comment: 'Gostei & muito.' } });
+  await call('/api/games', { method: 'POST', auth: true, body: { name: 'Sem opinião', status: 'completed', rating: 7 } });
+  await call('/api/games', { method: 'POST', auth: true, body: { name: 'Desejo com texto', status: 'wishlist', comment: 'quero' } });
+  const res = await call('/api/feed.xml');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /application\/rss\+xml/);
+  const xml = await res.text();
+  assert.match(xml, /<title>Com &lt;opinião&gt; · Nota 8,5\/10<\/title>/);
+  assert.match(xml, /Finalizado — Gostei &amp; muito\./);
+  assert.ok(!xml.includes('Sem opinião'));
+  assert.ok(!xml.includes('Desejo com texto'));
+});
+
 test('conversão de datas e limpeza de HTML da Steam', () => {
   assert.equal(parseSteamDate('14 de mar. de 2023'), '2023-03-14');
   assert.equal(parseSteamDate('Mar 14, 2023'), '2023-03-14');

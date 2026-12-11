@@ -109,6 +109,11 @@ html[data-motion='reduce'] .ring--ten { box-shadow: 0 0 0 1px rgba(255, 220, 130
   background: var(--media-glass); color: var(--on-media); font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .btn--soft { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); min-height: 2.75rem; font-size: 0.875rem; }
+.copy { display: grid; gap: 4px; justify-items: stretch; }
+.copy__alt { min-height: 32px; padding: 0 8px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.8125rem; cursor: pointer; border-radius: var(--radius-s, 8px); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; transition: color var(--dur-hover, 150ms); }
+.copy__alt:active { transform: scale(0.97); }
+.copy__alt.is-done { color: var(--highlight); }
+@media (hover: hover) and (pointer: fine) { .copy__alt:hover { color: var(--text); } }
 .btn--soft.is-done { color: var(--highlight); box-shadow: inset 0 0 0 1px var(--highlight); }
 @media (hover: hover) and (pointer: fine) { .btn--soft:hover { box-shadow: inset 0 0 0 1px var(--accent), 0 0 18px var(--accent-glow); } }
 @media (max-width: 720px) {
@@ -117,7 +122,7 @@ html[data-motion='reduce'] .ring--ten { box-shadow: 0 0 0 1px rgba(255, 220, 130
   .modal__nav--next { right: 10px; }
   .modal__count { top: 18px; left: 12px; }
   .modal__side { flex-wrap: wrap; }
-  .modal__side .btn--soft { flex: 1 1 100%; order: 3; }
+  .modal__side > .btn--soft, .modal__side > .copy { flex: 1 1 100%; order: 3; }
 }
 
 /* Redes sociais no rodapé */

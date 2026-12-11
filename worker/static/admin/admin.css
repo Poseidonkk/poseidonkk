@@ -407,3 +407,6 @@ body.is-sorting * { cursor: grabbing !important; }
 .selbar[hidden] { display: none; }
 .selbar__t { flex: 1 1 200px; font-size: 13px; color: var(--text-2); }
 .selbar .btn { min-height: 36px; padding: 0 14px; }
+
+/* Bolinha de aviso nas abas (backup antigo) */
+.tabdot { display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: #f5a524; box-shadow: 0 0 0 3px rgba(245, 165, 36, 0.2); vertical-align: middle; }

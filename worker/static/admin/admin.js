@@ -91,6 +91,13 @@ function renderLogin() {
 async function loadGames() {
   state.games = await api('/api/games?fresh=1');
 }
+// Depois de salvar, atualizar ou excluir um jogo só esse jogo muda na lista: sem baixar a biblioteca inteira de novo.
+function upsertGame(g) {
+  const { steam_refreshed, ...game } = g; // eslint-disable-line no-unused-vars
+  const i = state.games.findIndex((x) => x.id === game.id);
+  if (i >= 0) state.games[i] = game; else state.games.unshift(game);
+  return game;
+}
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -414,7 +421,7 @@ function renderEditor(game) {
     saveBtn.disabled = true;
     try {
       const saved = await save(game, q);
-      await loadGames();
+      upsertGame(saved);
       if (editing) {
         state.selectedId = saved.id;
         renderList();
@@ -481,7 +488,7 @@ async function remove(game) {
   if (!ok) return;
   try {
     await api(`/api/games/${game.id}`, { method: 'DELETE' });
-    await loadGames();
+    state.games = state.games.filter((x) => x.id !== game.id);
     state.dirty = false;
     await closeDrawer();
     renderList();
@@ -533,7 +540,7 @@ function refreshButton(id) {
     btn.disabled = true; note.textContent = 'Buscando na Steam…';
     try {
       const r = await api(`/api/games/${id}/refresh`, { method: 'POST' });
-      await loadGames();
+      upsertGame(r.game);
       renderList();
       renderEditor(state.games.find((g) => g.id === id) || null);
       toast(r.changed.length ? `Atualizado: ${r.changed.map((c) => FIELD_NAMES[c] || c).join(', ')}.` : 'Já estava atualizado.');
@@ -582,12 +589,19 @@ const LEGACY = { socials: ['site', 'socials'], pages: ['site', 'pages'], feature
 state.sub = { site: 'socials', data: 'visits' };
 state.range = 30;
 
+// Aviso discreto (bolinha) nas abas Dados > Backup quando faz mais de 30 dias que este navegador baixou um backup, ou nunca baixou.
+const backupAge = () => {
+  try { const v = localStorage.getItem('pk-last-backup'); return v ? Math.floor((Date.now() - new Date(v).getTime()) / 86400000) : null; } catch { return 0; }
+};
+const backupStale = () => { const d = backupAge(); return d == null || d > 30; };
+const staleDot = () => backupStale() && h('span', { class: 'tabdot', role: 'img', 'aria-label': 'Backup antigo ou nunca baixado', title: 'Faz mais de 30 dias do último backup baixado por este navegador' });
+
 function renderTabs() {
   const nav = $('#tabs');
   nav.setAttribute('role', 'tablist');
   nav.replaceChildren(
     ...TABS.map(([id, label]) =>
-      h('button', { type: 'button', class: 'tabs__btn', role: 'tab', 'aria-selected': String(state.tab === id), 'aria-current': String(state.tab === id), onclick: async () => { if (id !== state.tab && !(await leaveOk())) return; showTab(id); } }, label)),
+      h('button', { type: 'button', class: 'tabs__btn', role: 'tab', 'aria-selected': String(state.tab === id), 'aria-current': String(state.tab === id), onclick: async () => { if (id !== state.tab && !(await leaveOk())) return; showTab(id); } }, label, id === 'data' && staleDot())),
   );
   $('#tabs .tabs__btn[aria-current="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); // celular: a aba atual não fica escondida na rolagem
 }
@@ -599,7 +613,7 @@ async function showSub(sub) {
   state.sub[tab] = sub;
   history.replaceState(null, '', `${location.pathname}#${tab}/${sub}`);
   $('#subnav').replaceChildren(...SUBS[tab].map(([id, label]) =>
-    h('button', { type: 'button', class: 'subnav__btn', role: 'tab', 'aria-selected': String(id === sub), onclick: async () => { if (id !== state.sub[tab] && !(await leaveOk())) return; showSub(id); } }, label)));
+    h('button', { type: 'button', class: 'subnav__btn', role: 'tab', 'aria-selected': String(id === sub), onclick: async () => { if (id !== state.sub[tab] && !(await leaveOk())) return; showSub(id); } }, label, id === 'backup' && staleDot())));
   const box = $('#subbody');
   box.replaceChildren(h('p', { class: 'loading' }, 'Carregando…'));
   try {
@@ -1336,6 +1350,7 @@ async function renderBackupTab(body) {
       const data = await api('/api/admin/export');
       downloadJson(`poseidonkk-backup-${new Date().toISOString().slice(0, 10)}.json`, data);
       try { localStorage.setItem('pk-last-backup', new Date().toISOString()); } catch { /* modo privado */ }
+      document.querySelectorAll('.tabdot').forEach((d) => d.remove());
       bkMsg.textContent = `Backup baixado: ${data.games.length} jogos, redes sociais e recursos.`;
     } catch (err) {
       bkMsg.textContent = err.message;

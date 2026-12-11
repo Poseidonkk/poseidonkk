@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths: ["frontend/**", ".github/workflows/deploy-pages.yml"]
+  # Todo dia reconstrói o site para a lista de jogos no HTML (SEO e prévias) acompanhar o que você cadastrou no painel.
+  schedule:
+    - cron: "30 6 * * *"
   workflow_dispatch:
 
 permissions:

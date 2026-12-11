@@ -2,6 +2,7 @@
 // A URL guarda o jogo aberto (#/jogo/ID), então o link pode ser compartilhado e o botão
 // "voltar" do navegador fecha o modal.
 
+import { API_URL } from './api.js';
 import { state, featureOn } from './store.js';
 import {
   h, icon, img, resized, artEl, heroSrc, fmtRating, fmtHours, fmtDate, STATUS_LABEL, prefersReducedMotion,
@@ -48,18 +49,22 @@ async function copyText(text) {
     return ok;
   }
 }
+// Dois jeitos de compartilhar: o link do próprio site e, quando há API, o link com prévia (capa e nota no Discord/WhatsApp).
 function copyButton(g) {
-  const label = h('span', null, 'Copiar link');
-  const btn = h('button', { type: 'button', class: 'btn btn--soft' }, icon('link', 15), label);
-  let t = 0;
-  btn.addEventListener('click', async () => {
-    const ok = await copyText(shareUrl(g.id));
-    clearTimeout(t);
+  const flash = (btn, restore, ok, okText, badText) => {
+    clearTimeout(btn._t);
     btn.classList.toggle('is-done', ok);
-    btn.replaceChildren(icon(ok ? 'check' : 'link', 15), h('span', null, ok ? 'Link copiado' : 'Não consegui copiar'));
-    t = setTimeout(() => { btn.classList.remove('is-done'); btn.replaceChildren(icon('link', 15), label); }, 1900);
-  });
-  return btn;
+    btn.replaceChildren(icon(ok ? 'check' : 'link', 15), h('span', null, ok ? okText : badText));
+    btn._t = setTimeout(() => { btn.classList.remove('is-done'); btn.replaceChildren(...restore); }, 1900);
+  };
+  const label = [icon('link', 15), h('span', null, 'Copiar link')];
+  const btn = h('button', { type: 'button', class: 'btn btn--soft' }, ...label);
+  btn.addEventListener('click', async () => flash(btn, label, await copyText(shareUrl(g.id)), 'Link copiado', 'Não consegui copiar'));
+  if (!API_URL) return btn;
+  const altLabel = [h('span', null, 'Copiar link com prévia')];
+  const alt = h('button', { type: 'button', class: 'copy__alt', title: 'Ao colar no Discord, WhatsApp ou Telegram, aparece a capa e a minha nota' }, ...altLabel);
+  alt.addEventListener('click', async () => flash(alt, altLabel, await copyText(`${API_URL}/api/share/${g.id}`), 'Link copiado', 'Não consegui copiar'));
+  return h('div', { class: 'copy' }, btn, alt);
 }
 
 function navButton(dir) {

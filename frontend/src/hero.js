@@ -86,7 +86,7 @@ export function mountHero(root, games) {
   const slides = items.map((it, i) => buildSlide(it, i, items.length));
   const multiple = items.length > 1;
   let index = 0;
-  let playing = multiple; // gira sozinho; o botão de pausa fica sempre disponível
+  let playing = multiple && !reduceMotion(); // gira sozinho (salvo com "reduzir animações"); o botão de pausa fica sempre disponível
   let timer = null;
   let startedAt = 0;
   let remaining = 0;
@@ -164,6 +164,14 @@ export function mountHero(root, games) {
     loop();
   }
   function restart() { remaining = duration(); arm(); }
+  // "Reduzir animações" ligado/desligado em tempo real: para o rodízio automático ou volta a girar, sem recarregar.
+  window.addEventListener('pk-motion', () => {
+    playing = multiple && !reduceMotion();
+    hoverIgnored = false;
+    if (reduceMotion()) { stage.style.setProperty('--px', 0); stage.style.setProperty('--py', 0); }
+    sync();
+    restart();
+  });
 
   function go(i) {
     index = (i + items.length) % items.length;
@@ -194,10 +202,10 @@ export function mountHero(root, games) {
     tabs[index].focus();
   });
 
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !reduceMotion()) {
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
     let raf = 0;
     stage.addEventListener('pointermove', (e) => {
-      if (raf) return;
+      if (raf || reduceMotion()) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
         const r = stage.getBoundingClientRect();

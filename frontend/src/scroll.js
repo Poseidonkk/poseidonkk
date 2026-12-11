@@ -45,6 +45,9 @@ export function initScrollEffects() {
     targets.forEach((t) => t.classList.add('in'));
   }
 
+  // "Reduzir animações" ligado com a página aberta: tudo que esperava a rolagem aparece de uma vez.
+  window.addEventListener('pk-motion', () => { if (reduce()) targets.forEach((t) => t.classList.add('in')); });
+
   // Cabeçalho: ganha borda e mais fundo depois que a página rola.
   const bar = document.querySelector('.topbar');
   // Cada seção pode ter vários links (barra, menu da marca, menu do celular): todos ficam marcados juntos.

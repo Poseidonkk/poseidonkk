@@ -7,7 +7,7 @@ import { steamStatus, linkProfile, linkById, openIdUrl, verifyOpenId } from './l
 import { validateGame, listGames, getGame, createGame, updateGame, deleteGame } from './lib/games.js';
 import { searchGames, getApp, syncHours, syncRequirements, refreshGame } from './lib/steam.js';
 import { exportBackup, importBackup } from './lib/backup.js';
-import { validateSettings, getSettings, saveSettings, recordHit, getVisits, isSiteOrigin, sharePage } from './lib/site.js';
+import { validateSettings, getSettings, saveSettings, recordHit, getVisits, isSiteOrigin, sharePage, feedPage } from './lib/site.js';
 
 export default {
   async fetch(request, env) {
@@ -73,6 +73,9 @@ async function route(request, env) {
   // Link de compartilhamento: mostra capa, nota e comentário na pré-visualização e abre o jogo no site.
   m = pathname.match(/^\/api\/share\/(\d+)$/);
   if (m && method === 'GET') return sharePage(env, request, Number(m[1]));
+
+  // Feed RSS das opiniões (comentários) da biblioteca.
+  if (method === 'GET' && pathname === '/api/feed.xml') return feedPage(env, request);
 
   // ---------- Autenticação ----------
   if (pathname === '/api/auth/login' && method === 'GET') return startLogin(request, env);

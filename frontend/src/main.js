@@ -1,4 +1,4 @@
-import { loadGames, loadSettings } from './api.js';
+import { loadGames, loadSettings, API_URL } from './api.js';
 import { state, set, subscribe, featureOn } from './store.js';
 import { initTheme, savedLayout, saveLayout } from './theme.js';
 import { mountLibrary, renderLibrary, filtersFromUrl, syncUrl, applyFilter, visibleGames } from './library.js';
@@ -124,6 +124,8 @@ async function start() {
   injectItemList(library);
   initMotionToggle();
   trackVisit();
+  const rss = document.getElementById('rssLink');
+  if (rss && API_URL) { rss.href = `${API_URL}/api/feed.xml`; rss.hidden = false; }
   const updated = source === 'error' ? null : lastUpdated(games);
   const stamp = document.getElementById('updatedAt');
   if (updated && stamp) {

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gamesNoscript, gamesJsonLd } from './seo-list.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
@@ -37,11 +38,47 @@ function pagesJson() {
   };
 }
 
+
+// Na hora de publicar, busca os jogos na API e coloca uma lista simples dentro do HTML da página inicial (SEO e prévias).
+// Se a API não responder, usa public/games.json (o backup semanal). Sem nenhum dos dois, o build segue normalmente.
+// O deploy-pages.yml roda todo dia, então jogos novos entram aqui sem você mexer no repositório.
+const apiUrl = () => { try { return readFileSync(resolve(root, 'public/config.js'), 'utf8').match(/apiUrl:\s*"([^"]+)"/)?.[1] || ''; } catch { return ''; } };
+async function loadGames() {
+  const api = apiUrl();
+  if (api) {
+    try {
+      const r = await fetch(`${api}/api/games?fresh=1`, { signal: AbortSignal.timeout(15000) });
+      const d = await r.json();
+      if (r.ok && Array.isArray(d) && d.length) return d;
+    } catch { /* cai no backup */ }
+  }
+  try { return JSON.parse(readFileSync(resolve(root, 'public/games.json'), 'utf8')); } catch { return []; }
+}
+function bakeGames() {
+  const SITE = 'https://poseidonkk.github.io/poseidonkk/';
+  let games = null;
+  return {
+    name: 'pk-bake-games',
+    apply: 'build',
+    async transformIndexHtml(html, ctx) {
+      if (!/index\.html$/.test(ctx.filename || '')) return html;
+      try { // nunca derruba a publicação: sem a lista, o site sai igual ao de antes
+        games ??= await loadGames();
+        const list = gamesNoscript(games);
+        if (!list) return html;
+        return html
+          .replace(/(<noscript>\s*<div class="wrap"><p class="notice">[^<]*<\/p><\/div>)(\s*<\/noscript>)/, (_, a, b) => `${a}${list}${b}`)
+          .replace('</head>', () => `  ${gamesJsonLd(games, SITE)}\n${apiUrl() ? `  <link rel="alternate" type="application/rss+xml" title="Poseidonkk · opiniões" href="${apiUrl()}/api/feed.xml">\n` : ''}</head>`);
+      } catch { return html; }
+    },
+  };
+}
+
 // base './' faz o site funcionar em qualquer endereço do GitHub Pages
 // (https://usuario.github.io/nome-do-repositorio/) sem precisar configurar nada.
 export default defineConfig({
   base: './',
-  plugins: [pagesJson()],
+  plugins: [pagesJson(), bakeGames()],
   build: {
     outDir: 'dist',
     sourcemap: false,

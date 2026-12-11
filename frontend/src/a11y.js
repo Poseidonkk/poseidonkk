@@ -3,14 +3,13 @@ const KEY = 'pk-motion';
 
 export const motionReduced = () => document.documentElement.dataset.motion === 'reduce';
 
-// Liga/desliga "reduzir animações" (rodapé e menu de cor usam o mesmo caminho). Na página inicial recarrega, porque o
-// carrossel, o fundo e as entradas por rolagem são montados em JavaScript; nas demais páginas o CSS já resolve, sem piscar.
+// Liga/desliga "reduzir animações" (rodapé e menu de cor usam o mesmo caminho). Vale na hora, sem recarregar:
+// o CSS reage ao atributo e o carrossel, o fundo e a rolagem escutam o evento pk-motion.
 export function toggleMotion() {
   const on = !motionReduced();
   if (on) document.documentElement.dataset.motion = 'reduce'; else delete document.documentElement.dataset.motion;
   try { on ? localStorage.setItem(KEY, 'reduce') : localStorage.removeItem(KEY); } catch { /* sem armazenamento */ }
-  if (document.getElementById('hero')) location.reload();
-  else window.dispatchEvent(new Event('pk-motion'));
+  window.dispatchEvent(new Event('pk-motion'));
 }
 
 export function initMotionToggle() {

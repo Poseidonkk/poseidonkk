@@ -2,7 +2,7 @@
 // e a página de compartilhamento de um jogo (com imagem e nota na pré-visualização).
 
 import { allowedOrigins } from './http.js';
-import { getGame } from './games.js';
+import { getGame, listGames } from './games.js';
 
 // Redes aceitas. "website" serve para qualquer outro endereço (site, blog, loja...).
 export const NETWORKS = [
@@ -247,4 +247,39 @@ ${image ? `<meta property="og:image" content="${esc(image)}">\n<meta property="o
 <script>location.replace(${JSON.stringify(target).replace(/</g, '\\u003c')});</script>
 </body></html>`;
   return new Response(html, { status: 200, headers });
+}
+
+// Feed RSS das opiniões: os jogos (fora da lista de desejos) que têm comentário, do atualizado mais recentemente para o mais antigo.
+const rssDate = (v) => { const d = new Date(`${String(v || '').replace(' ', 'T')}Z`); return Number.isNaN(d.getTime()) ? null : d.toUTCString(); };
+export async function feedPage(env, request) {
+  const base = siteUrl(env);
+  const games = (await listGames(env.DB))
+    .filter((g) => g.status !== 'wishlist' && (g.comment || '').trim())
+    .sort((a, b) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at)))
+    .slice(0, 30);
+  const items = games.map((g) => {
+    const link = `${base}#/jogo/${g.id}`;
+    const rating = g.rating != null ? ` · Nota ${String(g.rating).replace('.', ',')}/10` : '';
+    const pub = rssDate(g.updated_at || g.created_at);
+    return `    <item>
+      <title>${esc(`${g.name}${rating}`)}</title>
+      <link>${esc(link)}</link>
+      <guid isPermaLink="false">poseidonkk-game-${g.id}</guid>
+${pub ? `      <pubDate>${pub}</pubDate>\n` : ''}      <description>${esc(`${STATUS[g.status] || ''}${STATUS[g.status] ? ' — ' : ''}${g.comment.replace(/\s+/g, ' ').trim()}`)}</description>
+    </item>`;
+  }).join('\n');
+  const last = games.length ? rssDate(games[0].updated_at || games[0].created_at) : null;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Poseidonkk · Game Library</title>
+    <link>${esc(base)}</link>
+    <description>Opiniões e notas dos jogos da biblioteca do Poseidonkk.</description>
+    <language>pt-BR</language>
+${last ? `    <lastBuildDate>${last}</lastBuildDate>\n` : ''}    <atom:link href="${esc(new URL(request.url).toString())}" rel="self" type="application/rss+xml"/>
+${items}
+  </channel>
+</rss>
+`;
+  return new Response(xml, { status: 200, headers: { 'content-type': 'application/rss+xml; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=600' } });
 }

@@ -148,6 +148,7 @@ function applyMotion() {
     document.addEventListener('mouseleave', onLeave);
   }
 }
+window.addEventListener('pk-motion', () => applyMotion()); // "reduzir animações" muda o fundo na hora
 export function setGlowMotion(mode) {
   if (!MODES.includes(mode)) return;
   safeSet(MOTION_KEY, mode);

@@ -107,7 +107,7 @@ export function initAccent(enabled) {
   // Movimento do fundo: parado, acompanhando o cursor (só com mouse) ou pulsando. Com "reduzir movimento" fica parado e o controle some.
   const MODE_LABEL = { still: 'Parado', cursor: 'Cursor', pulse: 'Pulsação' };
   const motionBtns = glowMotionModes().map((m) => h('button', { type: 'button', dataset: { mode: m }, 'aria-pressed': 'false', onclick: () => { setGlowMotion(m); paintMotion(); } }, MODE_LABEL[m]));
-  const motion = showLevel && !glowMotionLocked() && h('div', { class: 'accent__motion' },
+  const motion = showLevel && h('div', { class: 'accent__motion', hidden: glowMotionLocked() },
     h('p', { class: 'accent__title' }, 'Movimento do fundo'),
     h('div', { class: 'mseg', role: 'group', 'aria-label': 'Movimento do fundo' }, motionBtns));
   const paintMotion = () => { const cur = getGlowMotion(); motionBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === cur))); };
@@ -138,6 +138,7 @@ export function initAccent(enabled) {
   }, h('span', { class: 'accent__reduceTxt' }, 'Reduzir animações'), h('span', { class: 'mini-switch', 'aria-hidden': 'true' }));
   window.addEventListener('pk-motion', () => {
     const on = motionReduced();
+    if (motion) motion.hidden = glowMotionLocked();
     reduce.setAttribute('aria-pressed', String(on));
     reduce.title = on ? 'Volta a ligar as animações, a rolagem suave e o carrossel automático' : 'Desliga animações, rolagem suave e o carrossel automático';
   });
