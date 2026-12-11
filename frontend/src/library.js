@@ -160,6 +160,7 @@ export function buildCard(g, i = 0) {
 export function mountLibrary() {
   Object.assign(els, {
     chips: document.getElementById('chips'),
+    legend: document.getElementById('legend'),
     genre: document.getElementById('genre'),
     tag: document.getElementById('tag'),
     sort: document.getElementById('sort'),
@@ -179,6 +180,12 @@ export function mountLibrary() {
         c.label, h('span', { class: 'chip__n' }, state.games.filter(c.test).length)),
     ),
   );
+
+  // Legenda das bolinhas coloridas dos cards: só as situações que existem na lista.
+  const LEGEND = ['completed', 'playing', 'occasional', 'abandoned', 'backlog', 'wishlist'];
+  const present = LEGEND.filter((st) => state.games.some((g) => g.status === st));
+  els.legend.replaceChildren(...present.map((st) => h('li', { class: 'legend__item', dataset: { status: st } }, h('i', { class: 'legend__dot', 'aria-hidden': 'true' }), STATUS_LABEL[st])));
+  els.legend.hidden = present.length < 2;
 
   const counts = new Map();
   for (const g of state.games) for (const name of g.genres) counts.set(name, (counts.get(name) || 0) + 1);
@@ -272,6 +279,8 @@ export function renderLibrary({ animate = false } = {}) {
   const list = visibleGames();
   const cat = CATEGORIES.find((c) => c.id === state.cat) || CATEGORIES[0];
 
+  els.legend.classList.toggle('is-focus', els.legend.querySelector(`[data-status="${state.cat}"]`) != null);
+  els.legend.querySelectorAll('.legend__item').forEach((li) => li.classList.toggle('is-on', li.dataset.status === state.cat));
   els.chips.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === state.cat)));
   els.genre.value = state.genre;
   els.tag.value = state.tag;

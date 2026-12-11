@@ -97,3 +97,24 @@
 
 /* Entrada dos cards: só na primeira renderização, com cascata curta. */
 .games.is-entering .card { animation: rise 240ms var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 7) * 40ms + 120ms); }
+
+/* ---------- Legenda das cores de situação (bolinha dos cards) ---------- */
+.legend {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 20px;
+  margin: 14px auto 0; padding: 0; list-style: none; max-width: 100%;
+  font-size: 0.75rem; color: var(--muted); text-align: center;
+}
+.legend[hidden] { display: none; }
+.legend__item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; transition: color var(--dur-hover) var(--ease-out), opacity var(--dur-hover) var(--ease-out); }
+.legend__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--dot, var(--muted)); }
+.legend__item[data-status='completed'] { --dot: var(--st-done); }
+.legend__item[data-status='playing'] { --dot: var(--st-play); }
+.legend__item[data-status='occasional'] { --dot: var(--st-occ); }
+.legend__item[data-status='abandoned'] { --dot: var(--st-aband); }
+.legend__item[data-status='backlog'] { --dot: var(--st-backlog); }
+.legend__item[data-status='wishlist'] { --dot: var(--st-wish); }
+/* Quando uma categoria de situação está ativa, ela se destaca e as outras recuam. */
+.legend.is-focus .legend__item:not(.is-on) { opacity: 0.45; }
+.legend__item.is-on { color: var(--text); font-weight: 600; }
+/* Mobile: grade de 2 colunas, simétrica e centralizada (4 itens = 2×2, 6 = 3×2). */
+@media (max-width: 720px) { .legend:not([hidden]) { display: grid; grid-template-columns: repeat(2, max-content); justify-content: center; gap: 10px 32px; margin-top: 12px; text-align: left; } }
