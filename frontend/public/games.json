@@ -1,5 +1,294 @@
 [
  {
+  "id": 92,
+  "steam_app_id": 2882720,
+  "name": "Koshmar: The Last Reverie",
+  "developer": "Purple Ray Studio",
+  "publisher": "Purple Ray Studio",
+  "description": "Quando uma cidade cai sob a praga do sono, pesadelos despertam. Como filha de um agente funerário, você caminha entre sono e vigília. Atravesse sonhos, sele fendas, tome decisões que mudam quem ela é e torne-se o pesadelo que os próprios pesadelos temem.",
+  "cover_image": null,
+  "header_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2882720/0bb0754e74e5a90fad6c7d349ad5535c018d2a5e/header.jpg?t=1796871394",
+  "steam_url": "https://store.steampowered.com/app/2882720/",
+  "release_date": null,
+  "rating": null,
+  "comment": null,
+  "status": "wishlist",
+  "is_favorite": false,
+  "is_featured": false,
+  "completed_100": false,
+  "hours_played": null,
+  "hours_source": "manual",
+  "started_at": null,
+  "finished_at": null,
+  "review": null,
+  "created_at": "2026-12-11 04:35:25",
+  "updated_at": "2026-12-11 04:35:32",
+  "requirements": {
+   "min": [
+    {
+     "l": "",
+     "v": "Requer um processador e sistema operacional de 64 bits"
+    },
+    {
+     "l": "SO",
+     "v": "Requires a 64-bit processor and operating system"
+    },
+    {
+     "l": "Processador",
+     "v": "tbd"
+    },
+    {
+     "l": "Placa de vídeo",
+     "v": "tbd"
+    },
+    {
+     "l": "Placa de som",
+     "v": "tbd"
+    }
+   ],
+   "rec": [
+    {
+     "l": "",
+     "v": "Requer um processador e sistema operacional de 64 bits"
+    },
+    {
+     "l": "SO",
+     "v": "Requires a 64-bit processor and operating system"
+    },
+    {
+     "l": "Processador",
+     "v": "tbd"
+    },
+    {
+     "l": "Placa de vídeo",
+     "v": "tbd"
+    },
+    {
+     "l": "Placa de som",
+     "v": "tbd"
+    }
+   ]
+  },
+  "screenshots": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2882720/daf3c346c3a25cdd19e83ce7f5c001a774abf51f/ss_daf3c346c3a25cdd19e83ce7f5c001a774abf51f.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2882720/7162783b8944a6ddfae3e1a96a5eba33d3b99cf0/ss_7162783b8944a6ddfae3e1a96a5eba33d3b99cf0.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2882720/3fa0afce128ee31c7386d1c28722acaf1ca13916/ss_3fa0afce128ee31c7386d1c28722acaf1ca13916.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2882720/f1574793a208905f0ac33e6850aafa932ee609de/ss_f1574793a208905f0ac33e6850aafa932ee609de.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2882720/3891ec858428890e91d8a124510948b888344941/ss_3891ec858428890e91d8a124510948b888344941.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2882720/a4a014a603c6530426b96061234f22ac8d98844b/ss_a4a014a603c6530426b96061234f22ac8d98844b.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2882720/50e224c532a98fc8869dadd1cb20e0335740a3d6/ss_50e224c532a98fc8869dadd1cb20e0335740a3d6.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2882720/381f39fec600812d33b3728ed704c7bc4073b2c8/ss_381f39fec600812d33b3728ed704c7bc4073b2c8.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2882720/ed37b09b473643275bee2b302969ee43fed14bbd/ss_ed37b09b473643275bee2b302969ee43fed14bbd.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2882720/f421133f705fdd9d853bf878c43b6ee7cfd96af1/ss_f421133f705fdd9d853bf878c43b6ee7cfd96af1.1920x1080.jpg"
+  ],
+  "tags": [],
+  "genres": [
+   "Ação",
+   "Aventura"
+  ]
+ },
+ {
+  "id": 91,
+  "steam_app_id": 2582960,
+  "name": "NAKWON: LAST PARADISE",
+  "developer": "NEXON",
+  "publisher": "NEXON",
+  "description": "NAKWON é um jogo multijogador de sobrevivência zumbi na Coreia do Sul. Aventure-se pela cidade à noite e gerencie seu abrigo de dia. Reúna recursos numa cidade de infectados e hostis sobreviventes. Decida como sobreviver: faça o que for necessário. Não confie em ninguém, nem mesmo nos vivos.",
+  "cover_image": "https://cdn.cloudflare.steamstatic.com/steam/apps/2582960/library_600x900.jpg",
+  "header_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2582960/bc08e9d47d7d2233680aa09e63eacf3b5384f2a5/header.jpg?t=1796958678",
+  "steam_url": "https://store.steampowered.com/app/2582960/",
+  "release_date": null,
+  "rating": null,
+  "comment": null,
+  "status": "wishlist",
+  "is_favorite": false,
+  "is_featured": false,
+  "completed_100": false,
+  "hours_played": null,
+  "hours_source": "manual",
+  "started_at": null,
+  "finished_at": null,
+  "review": null,
+  "created_at": "2026-12-11 04:30:38",
+  "updated_at": "2026-12-11 04:30:38",
+  "requirements": {
+   "min": [
+    {
+     "l": "",
+     "v": "Requer um processador e sistema operacional de 64 bits"
+    },
+    {
+     "l": "SO",
+     "v": "Windows 10 x64 20H2 / 11"
+    },
+    {
+     "l": "Processador",
+     "v": "Intel Core i5-10400F / AMD Ryzen 5 3600"
+    },
+    {
+     "l": "Memória",
+     "v": "16 GB de RAM"
+    },
+    {
+     "l": "Placa de vídeo",
+     "v": "NVIDIA GeForce RTX 3060 (8GB VRAM) / AMD Radeon RX 6600 (8GB VRAM)"
+    },
+    {
+     "l": "DirectX",
+     "v": "Versão 12"
+    },
+    {
+     "l": "Rede",
+     "v": "Conexão de internet banda larga"
+    },
+    {
+     "l": "Armazenamento",
+     "v": "50 GB de espaço disponível"
+    },
+    {
+     "l": "Outras observações",
+     "v": "NVIDIA: DLSS (Balanced) supported / Radeon: FSR as default applied"
+    }
+   ],
+   "rec": [
+    {
+     "l": "",
+     "v": "Requer um processador e sistema operacional de 64 bits"
+    },
+    {
+     "l": "SO",
+     "v": "Windows 10 x64 20H2 / 11"
+    },
+    {
+     "l": "Processador",
+     "v": "Intel Core i5-12700K / AMD Ryzen 7 5800X"
+    },
+    {
+     "l": "Memória",
+     "v": "32 GB de RAM"
+    },
+    {
+     "l": "Placa de vídeo",
+     "v": "NVIDIA GeForce RTX 3080 Ti / AMD Radeon RX 6950 XT"
+    },
+    {
+     "l": "DirectX",
+     "v": "Versão 12"
+    },
+    {
+     "l": "Rede",
+     "v": "Conexão de internet banda larga"
+    },
+    {
+     "l": "Armazenamento",
+     "v": "50 GB de espaço disponível"
+    },
+    {
+     "l": "Outras observações",
+     "v": "NVIDIA: DLSS (Balanced) supported / Radeon: FSR as default applied"
+    }
+   ]
+  },
+  "screenshots": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2582960/2c04e400079c1a532ddd1960ae5ac4d79e2b0aa0/ss_2c04e400079c1a532ddd1960ae5ac4d79e2b0aa0.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2582960/76f491accfc0df1c241fa163504b8f25ed2bd874/ss_76f491accfc0df1c241fa163504b8f25ed2bd874.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2582960/b8bdd47415ce4c06ea7656fb85bc8e6685cb4767/ss_b8bdd47415ce4c06ea7656fb85bc8e6685cb4767.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2582960/45bf41f032acc6bc997f019d0abfaba971e260cd/ss_45bf41f032acc6bc997f019d0abfaba971e260cd.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2582960/a0d358ca8ed7d4e591a52080f13323694492a050/ss_a0d358ca8ed7d4e591a52080f13323694492a050.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2582960/53f556ae0111bf6cbbd19262c90c2492107fefbd/ss_53f556ae0111bf6cbbd19262c90c2492107fefbd.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2582960/ca3bd541f892e11985c2f766cd53e08f74b012ac/ss_ca3bd541f892e11985c2f766cd53e08f74b012ac.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2582960/da3e1d428d067ad7f3847fb8bf8f1fea19c785d5/ss_da3e1d428d067ad7f3847fb8bf8f1fea19c785d5.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2582960/6b44a7c577764cfe11d69812cd80252c6487a48f/ss_6b44a7c577764cfe11d69812cd80252c6487a48f.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2582960/51fe55a7d8637faeddd9c2c033e7814e60070d2a/ss_51fe55a7d8637faeddd9c2c033e7814e60070d2a.1920x1080.jpg"
+  ],
+  "tags": [],
+  "genres": [
+   "Ação",
+   "RPG",
+   "Simulação",
+   "Estratégia"
+  ]
+ },
+ {
+  "id": 90,
+  "steam_app_id": 2988120,
+  "name": "Never Be Alone",
+  "developer": "Jonas Jensen, Wes Larkin",
+  "publisher": "Beast Studios ApS",
+  "description": "Never Be Alone é um jogo de sobrevivência zumbi em mundo aberto para jogar sozinho ou em modo cooperativo sem interrupções. Explore um mundo retomado pela natureza, proteja uma zona segura vulnerável e descubra a verdade sobre seu passado esquecido dez anos após o surto.",
+  "cover_image": "https://cdn.cloudflare.steamstatic.com/steam/apps/2988120/library_600x900.jpg",
+  "header_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2988120/f3b6f052317d0b898424877318892499de559319/header.jpg?t=1795814971",
+  "steam_url": "https://store.steampowered.com/app/2988120/",
+  "release_date": null,
+  "rating": null,
+  "comment": null,
+  "status": "wishlist",
+  "is_favorite": false,
+  "is_featured": false,
+  "completed_100": false,
+  "hours_played": null,
+  "hours_source": "manual",
+  "started_at": null,
+  "finished_at": null,
+  "review": null,
+  "created_at": "2026-12-11 00:09:45",
+  "updated_at": "2026-12-11 00:09:45",
+  "requirements": {
+   "min": [
+    {
+     "l": "SO",
+     "v": "Windows 10"
+    },
+    {
+     "l": "Processador",
+     "v": "I7 10300"
+    },
+    {
+     "l": "Memória",
+     "v": "8 GB de RAM"
+    },
+    {
+     "l": "Placa de vídeo",
+     "v": "GTX 1660ti"
+    },
+    {
+     "l": "Armazenamento",
+     "v": "3 GB de espaço disponível"
+    }
+   ],
+   "rec": [
+    {
+     "l": "SO",
+     "v": "Windows 10"
+    },
+    {
+     "l": "Memória",
+     "v": "16 GB de RAM"
+    }
+   ]
+  },
+  "screenshots": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2988120/b9cb4336086dfd70997b5edaabd74ff09f8389fd/ss_b9cb4336086dfd70997b5edaabd74ff09f8389fd.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2988120/cd83a14ea3fa9e18d54ac932396f3bde49bec806/ss_cd83a14ea3fa9e18d54ac932396f3bde49bec806.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2988120/f4dcb11a373ea86e93cb184221dc5580f3ff2b11/ss_f4dcb11a373ea86e93cb184221dc5580f3ff2b11.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2988120/fb6849ef08f22f1f172557242fa99bf1d071c84c/ss_fb6849ef08f22f1f172557242fa99bf1d071c84c.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2988120/c16fd390981487f94921e90d663489dd5a753c03/ss_c16fd390981487f94921e90d663489dd5a753c03.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2988120/39f19d6aff057dc563080eecb24aacf6e11a1378/ss_39f19d6aff057dc563080eecb24aacf6e11a1378.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2988120/57804e6ecdc9192092b80d02a0093d8b5ce78a16/ss_57804e6ecdc9192092b80d02a0093d8b5ce78a16.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2988120/61afd7fc6334ce890066d19b11fe2b0e4aabe4f8/ss_61afd7fc6334ce890066d19b11fe2b0e4aabe4f8.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2988120/56de559a887a0155db0f6f83f020331e8db85c41/ss_56de559a887a0155db0f6f83f020331e8db85c41.1920x1080.jpg",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2988120/44aea4282e8da5bf5ee0ac297aad640b60d06c81/ss_44aea4282e8da5bf5ee0ac297aad640b60d06c81.1920x1080.jpg"
+  ],
+  "tags": [],
+  "genres": [
+   "Ação",
+   "Aventura",
+   "Indie",
+   "Acesso Antecipado",
+   "Casual"
+  ]
+ },
+ {
   "id": 89,
   "steam_app_id": 993090,
   "name": "Lossless Scaling",
@@ -6353,7 +6642,7 @@
   "finished_at": null,
   "review": null,
   "created_at": "2026-12-01 13:36:58",
-  "updated_at": "2026-12-06 00:59:13",
+  "updated_at": "2026-12-11 05:41:20",
   "requirements": {
    "min": [],
    "rec": []
